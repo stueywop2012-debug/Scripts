@@ -1,0 +1,1546 @@
+-- [[ [🔥] South Memphis Streets - DARK FORGE HUB v4.4 (FULL MERGED + FOV FIX + VEHICLES) ]]
+-- Single-file standalone Luau | Mobile Touch Support | Live Active ("ON") Tracker | No-TP Loot GUI | GUI Selector
+-- Everything starts OFF until you toggle it ON!
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local HttpService = game:GetService("HttpService")
+local Workspace = game:GetService("Workspace")
+local Camera = Workspace.CurrentCamera
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local InvRemotes = ReplicatedStorage:FindFirstChild("Inventory") and ReplicatedStorage.Inventory:FindFirstChild("Remotes")
+local SourPatchRemote = ReplicatedStorage:FindFirstChild("SourPatchRemote")
+local CleaningRemote = ReplicatedStorage:FindFirstChild("Cleaning")
+
+-- Flags (ALL START OFF!)
+local Flags = {
+    -- Farms / Boxes
+    BoxMode = "Legit", -- Legit (Walk), Rage (Tween), Blatant (TP)
+    AutoBoxJob = false,
+    AutoSourPatch = false,
+    AutoPickDrops = false,
+    AutoClean = false,
+
+    -- Combat / Aim
+    AimMode = "Legit", -- Legit, Rage, Blatant
+    Aimbot = false,
+    AimAssist = false,
+    SilentAim = false,
+    AimPart = "Head", -- Head, HumanoidRootPart
+    TeamCheck = false,
+    WallCheck = false,
+    ShowFOV = false,
+    AimFOV = 120,
+
+    -- ESP
+    ESPEnabled = false,
+    ESPBoxes = false,
+    ESPNames = false,
+    ESPHealth = false,
+    ESPDistance = false,
+    ESPTracers = false,
+    ESPHighlight = false,
+    ESPTeamCheck = false,
+    ESPDrops = false,
+    ESPCars = false,
+    ESPBoxSpots = false,
+
+    -- Misc / Cars / Movement
+    UnlockCars = false,
+    InfStamina = false,
+    InfJump = false,
+    Noclip = false,
+    WalkSpeedMod = false,
+    WalkSpeed = 48,
+    BypassPause = false,
+
+    -- Settings
+    AutoDropCash = false,
+    AutoPauseBypass = false,
+    BankAmount = "",
+}
+
+local FlagLabels = {
+    AutoBoxJob = "Auto Box Job",
+    AutoSourPatch = "Auto Sour Patch",
+    AutoPickDrops = "Auto Pick Drops",
+    AutoClean = "Auto Clean",
+    Aimbot = "Aimbot",
+    AimAssist = "Aim Assist",
+    SilentAim = "Silent Aim",
+    TeamCheck = "Aim Team Check",
+    WallCheck = "Wall Check",
+    ShowFOV = "Show FOV",
+    ESPEnabled = "Master ESP",
+    ESPBoxes = "2D Boxes",
+    ESPNames = "Name Tags",
+    ESPHealth = "Health Tags",
+    ESPDistance = "Distance Tags",
+    ESPTracers = "Tracers",
+    ESPHighlight = "Highlight",
+    ESPTeamCheck = "ESP Team Check",
+    ESPDrops = "Drops ESP",
+    ESPCars = "Cars ESP",
+    ESPBoxSpots = "Box Spots ESP",
+    UnlockCars = "Unlock Cars",
+    InfStamina = "Inf Stamina",
+    InfJump = "Inf Jump",
+    Noclip = "Noclip",
+    WalkSpeedMod = "WalkSpeed 48",
+    BypassPause = "Bypass Pause",
+    AutoDropCash = "Auto Drop Cash",
+    AutoPauseBypass = "Auto Pause Bypass",
+}
+
+-- Cleanup previous instance
+if _G.SouthMemphisHubLoaded then
+    pcall(function() _G.SouthMemphisHubLoaded:Destroy() end)
+    _G.SouthMemphisHubLoaded = nil
+end
+if _G.SouthMemphisHubCleanup then
+    pcall(_G.SouthMemphisHubCleanup)
+    _G.SouthMemphisHubCleanup = nil
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "SouthMemphis_ForgeHub_v4"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+pcall(function() ScreenGui.Parent = game:GetService("CoreGui") end)
+if not ScreenGui.Parent then ScreenGui.Parent = PlayerGui end
+_G.SouthMemphisHubLoaded = ScreenGui
+
+local ESPFolder = Instance.new("Folder")
+ESPFolder.Name = "SouthMemphis_ESP_Folder"
+pcall(function() ESPFolder.Parent = game:GetService("CoreGui") end)
+if not ESPFolder.Parent then ESPFolder.Parent = PlayerGui end
+
+local activeConnections = {}
+local drawingObjects = {}
+local toggleRefreshers = {}
+local activeStateListeners = {}
+
+local function getActiveFlagsList()
+    local list = {}
+    for key, label in pairs(FlagLabels) do
+        if Flags[key] == true then
+            table.insert(list, label)
+        end
+    end
+    table.sort(list)
+    return list
+end
+
+local function notifyActiveStateChanged()
+    local activeList = getActiveFlagsList()
+    for _, fn in ipairs(activeStateListeners) do
+        pcall(fn, activeList)
+    end
+end
+
+-- ==================== TOUCH-SAFE DRAGGING HELPER ====================
+local function makeDraggable(frame, handle)
+    handle = handle or frame
+    local dragging = false
+    local dragInput, dragStart, startPos
+
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = frame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+
+    handle.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+
+    table.insert(activeConnections, UserInputService.InputChanged:Connect(function(input)
+        if dragging and input == dragInput then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(
+                startPos.X.Scale, startPos.X.Offset + delta.X,
+                startPos.Y.Scale, startPos.Y.Offset + delta.Y
+            )
+        end
+    end))
+end
+
+-- ==================== FLOATING MOBILE / DESKTOP RE-OPEN PILL ====================
+local ReopenBtn = Instance.new("TextButton")
+ReopenBtn.Name = "ReopenHubBtn"
+ReopenBtn.Size = UDim2.new(0, 152, 0, 36)
+ReopenBtn.Position = UDim2.new(0, 12, 0.5, -18)
+ReopenBtn.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+ReopenBtn.Text = "🔥 Open Hub (0 ON)"
+ReopenBtn.TextColor3 = Color3.fromRGB(235, 242, 255)
+ReopenBtn.Font = Enum.Font.GothamBold
+ReopenBtn.TextSize = 12
+ReopenBtn.Visible = false
+ReopenBtn.Active = true
+ReopenBtn.Parent = ScreenGui
+Instance.new("UICorner", ReopenBtn).CornerRadius = UDim.new(0, 8)
+local reopenStroke = Instance.new("UIStroke", ReopenBtn)
+reopenStroke.Color = Color3.fromRGB(75, 82, 102)
+reopenStroke.Thickness = 1.2
+makeDraggable(ReopenBtn)
+
+-- ==================== IMAGE-INSPIRED COMPACT DARK WINDOW (RESPONSIVE) ====================
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0.92, 0, 0.82, 0)
+MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+MainFrame.BackgroundColor3 = Color3.fromRGB(11, 12, 15)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.ClipsDescendants = true
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 6)
+
+local sizeConstraint = Instance.new("UISizeConstraint", MainFrame)
+sizeConstraint.MinSize = Vector2.new(340, 260)
+sizeConstraint.MaxSize = Vector2.new(720, 470)
+
+local MainStroke = Instance.new("UIStroke", MainFrame)
+MainStroke.Color = Color3.fromRGB(72, 78, 96)
+MainStroke.Thickness = 1.2
+
+-- Top Title Bar
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 32)
+TopBar.BackgroundColor3 = Color3.fromRGB(17, 19, 24)
+TopBar.BorderSizePixel = 0
+TopBar.Parent = MainFrame
+makeDraggable(MainFrame, TopBar)
+
+local TitleLbl = Instance.new("TextLabel")
+TitleLbl.Size = UDim2.new(0.42, 0, 1, 0)
+TitleLbl.Position = UDim2.new(0, 10, 0, 0)
+TitleLbl.BackgroundTransparency = 1
+TitleLbl.Text = "v4.4 | South Memphis | AWF"
+TitleLbl.TextColor3 = Color3.fromRGB(225, 232, 245)
+TitleLbl.Font = Enum.Font.Code
+TitleLbl.TextSize = 12
+TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+TitleLbl.TextTruncate = Enum.TextTruncate.AtEnd
+TitleLbl.Parent = TopBar
+
+local ActiveBadge = Instance.new("TextLabel")
+ActiveBadge.Size = UDim2.new(0.38, 0, 0, 22)
+ActiveBadge.Position = UDim2.new(0.43, 0, 0.5, -11)
+ActiveBadge.BackgroundColor3 = Color3.fromRGB(24, 28, 36)
+ActiveBadge.Text = "ON: None"
+ActiveBadge.TextColor3 = Color3.fromRGB(120, 235, 155)
+ActiveBadge.Font = Enum.Font.GothamBold
+ActiveBadge.TextSize = 10.5
+ActiveBadge.TextTruncate = Enum.TextTruncate.AtEnd
+ActiveBadge.BorderSizePixel = 0
+ActiveBadge.Parent = TopBar
+Instance.new("UICorner", ActiveBadge).CornerRadius = UDim.new(0, 5)
+
+local HideBtn = Instance.new("TextButton")
+HideBtn.Size = UDim2.new(0, 28, 0, 24)
+HideBtn.Position = UDim2.new(1, -62, 0.5, -12)
+HideBtn.BackgroundColor3 = Color3.fromRGB(30, 33, 42)
+HideBtn.Text = "—"
+HideBtn.TextColor3 = Color3.fromRGB(220, 225, 235)
+HideBtn.Font = Enum.Font.GothamBold
+HideBtn.TextSize = 13
+HideBtn.BorderSizePixel = 0
+HideBtn.Parent = TopBar
+Instance.new("UICorner", HideBtn).CornerRadius = UDim.new(0, 5)
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 28, 0, 24)
+CloseBtn.Position = UDim2.new(1, -32, 0.5, -12)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(78, 24, 30)
+CloseBtn.Text = "✕"
+CloseBtn.TextColor3 = Color3.fromRGB(255, 130, 130)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 12
+CloseBtn.BorderSizePixel = 0
+CloseBtn.Parent = TopBar
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 5)
+
+-- Horizontal Scrollable Tab Bar
+local TabBar = Instance.new("ScrollingFrame")
+TabBar.Size = UDim2.new(1, -8, 0, 30)
+TabBar.Position = UDim2.new(0, 4, 0, 34)
+TabBar.BackgroundColor3 = Color3.fromRGB(14, 16, 20)
+TabBar.BorderSizePixel = 0
+TabBar.ScrollBarThickness = 2
+TabBar.ScrollingDirection = Enum.ScrollingDirection.X
+TabBar.CanvasSize = UDim2.new(0, 0, 0, 0)
+TabBar.AutomaticCanvasSize = Enum.AutomaticSize.X
+TabBar.Parent = MainFrame
+
+local TabLayout = Instance.new("UIListLayout")
+TabLayout.FillDirection = Enum.FillDirection.Horizontal
+TabLayout.Padding = UDim.new(0, 4)
+TabLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+TabLayout.Parent = TabBar
+
+local Pages = {}
+local TabButtons = {}
+
+local function selectTab(name)
+    for tName, page in pairs(Pages) do
+        local active = (tName == name)
+        page.Visible = active
+        local btn = TabButtons[tName]
+        btn.TextColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(150, 156, 172)
+        btn.BackgroundColor3 = active and Color3.fromRGB(34, 42, 58) or Color3.fromRGB(20, 23, 29)
+    end
+end
+
+local function createTopTab(name)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0, 88, 0, 24)
+    btn.BackgroundColor3 = Color3.fromRGB(20, 23, 29)
+    btn.Text = name
+    btn.TextColor3 = Color3.fromRGB(150, 156, 172)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 11.5
+    btn.BorderSizePixel = 0
+    btn.Parent = TabBar
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 5)
+
+    local page = Instance.new("Frame")
+    page.Size = UDim2.new(1, -12, 1, -70)
+    page.Position = UDim2.new(0, 6, 0, 66)
+    page.BackgroundTransparency = 1
+    page.Visible = false
+    page.Parent = MainFrame
+
+    local leftCol = Instance.new("ScrollingFrame")
+    leftCol.Name = "LeftCol"
+    leftCol.Size = UDim2.new(0.5, -4, 1, 0)
+    leftCol.BackgroundColor3 = Color3.fromRGB(14, 15, 19)
+    leftCol.BorderSizePixel = 0
+    leftCol.ScrollBarThickness = 4
+    leftCol.CanvasSize = UDim2.new(0, 0, 0, 0)
+    leftCol.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    leftCol.Parent = page
+    local lStroke = Instance.new("UIStroke", leftCol)
+    lStroke.Color = Color3.fromRGB(48, 52, 66)
+    lStroke.Thickness = 1
+    local lLayout = Instance.new("UIListLayout", leftCol)
+    lLayout.Padding = UDim.new(0, 6)
+    local lPad = Instance.new("UIPadding", leftCol)
+    lPad.PaddingTop = UDim.new(0, 6)
+    lPad.PaddingLeft = UDim.new(0, 6)
+    lPad.PaddingRight = UDim.new(0, 6)
+    lPad.PaddingBottom = UDim.new(0, 10)
+
+    local rightCol = Instance.new("ScrollingFrame")
+    rightCol.Name = "RightCol"
+    rightCol.Size = UDim2.new(0.5, -4, 1, 0)
+    rightCol.Position = UDim2.new(0.5, 4, 0, 0)
+    rightCol.BackgroundColor3 = Color3.fromRGB(14, 15, 19)
+    rightCol.BorderSizePixel = 0
+    rightCol.ScrollBarThickness = 4
+    rightCol.CanvasSize = UDim2.new(0, 0, 0, 0)
+    rightCol.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    rightCol.Parent = page
+    local rStroke = Instance.new("UIStroke", rightCol)
+    rStroke.Color = Color3.fromRGB(48, 52, 66)
+    rStroke.Thickness = 1
+    local rLayout = Instance.new("UIListLayout", rightCol)
+    rLayout.Padding = UDim.new(0, 6)
+    local rPad = Instance.new("UIPadding", rightCol)
+    rPad.PaddingTop = UDim.new(0, 6)
+    rPad.PaddingLeft = UDim.new(0, 6)
+    rPad.PaddingRight = UDim.new(0, 6)
+    rPad.PaddingBottom = UDim.new(0, 10)
+
+    Pages[name] = page
+    TabButtons[name] = btn
+    btn.MouseButton1Click:Connect(function() selectTab(name) end)
+    return leftCol, rightCol
+end
+
+-- ==================== TOUCH-FRIENDLY WIDGETS ====================
+local function addSection(parent, text)
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 0, 20)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = text
+    lbl.TextColor3 = Color3.fromRGB(205, 212, 228)
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 11.5
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = parent
+end
+
+local function addButton(parent, text, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 32)
+    btn.BackgroundColor3 = Color3.fromRGB(32, 34, 40)
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(235, 238, 245)
+    btn.Font = Enum.Font.GothamMedium
+    btn.TextSize = 11.5
+    btn.TextTruncate = Enum.TextTruncate.AtEnd
+    btn.BorderSizePixel = 0
+    btn.Parent = parent
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 5)
+    local st = Instance.new("UIStroke", btn)
+    st.Color = Color3.fromRGB(66, 70, 82)
+    st.Thickness = 1
+    btn.MouseButton1Click:Connect(callback)
+    return btn
+end
+
+local function addToggle(parent, text, flagKey, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 32)
+    btn.BackgroundColor3 = Color3.fromRGB(28, 20, 22)
+    btn.Text = ""
+    btn.AutoButtonColor = false
+    btn.BorderSizePixel = 0
+    btn.Parent = parent
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 5)
+    local st = Instance.new("UIStroke", btn)
+    st.Color = Color3.fromRGB(145, 45, 55)
+    st.Thickness = 1
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -54, 1, 0)
+    lbl.Position = UDim2.new(0, 8, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = text
+    lbl.TextColor3 = Color3.fromRGB(232, 236, 245)
+    lbl.Font = Enum.Font.GothamMedium
+    lbl.TextSize = 11.5
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.TextTruncate = Enum.TextTruncate.AtEnd
+    lbl.Parent = btn
+
+    local badge = Instance.new("TextLabel")
+    badge.Size = UDim2.new(0, 42, 0, 20)
+    badge.Position = UDim2.new(1, -47, 0.5, -10)
+    badge.BackgroundColor3 = Color3.fromRGB(130, 34, 44)
+    badge.Text = "OFF"
+    badge.TextColor3 = Color3.fromRGB(255, 230, 230)
+    badge.Font = Enum.Font.GothamBold
+    badge.TextSize = 10
+    badge.BorderSizePixel = 0
+    badge.Parent = btn
+    Instance.new("UICorner", badge).CornerRadius = UDim.new(0, 4)
+
+    local function syncVisual()
+        local on = Flags[flagKey] == true
+        btn.BackgroundColor3 = on and Color3.fromRGB(18, 38, 26) or Color3.fromRGB(28, 20, 22)
+        st.Color = on and Color3.fromRGB(48, 195, 95) or Color3.fromRGB(145, 45, 55)
+        badge.BackgroundColor3 = on and Color3.fromRGB(36, 165, 78) or Color3.fromRGB(130, 34, 44)
+        badge.Text = on and "ON" or "OFF"
+    end
+    syncVisual()
+    table.insert(toggleRefreshers, syncVisual)
+
+    btn.MouseButton1Click:Connect(function()
+        Flags[flagKey] = not Flags[flagKey]
+        syncVisual()
+        notifyActiveStateChanged()
+        if callback then callback(Flags[flagKey]) end
+    end)
+    return btn
+end
+
+-- ==================== NO-TP LOOT PICKER GUI ====================
+local LootGui = Instance.new("Frame")
+LootGui.Name = "NoTPLootWindow"
+LootGui.Size = UDim2.new(0.84, 0, 0.72, 0)
+LootGui.Position = UDim2.new(0.5, 0, 0.5, 0)
+LootGui.AnchorPoint = Vector2.new(0.5, 0.5)
+LootGui.BackgroundColor3 = Color3.fromRGB(13, 14, 18)
+LootGui.BorderSizePixel = 0
+LootGui.Active = true
+LootGui.Visible = false
+LootGui.Parent = ScreenGui
+Instance.new("UICorner", LootGui).CornerRadius = UDim.new(0, 8)
+local lootSize = Instance.new("UISizeConstraint", LootGui)
+lootSize.MinSize = Vector2.new(280, 240)
+lootSize.MaxSize = Vector2.new(420, 420)
+local lootStroke = Instance.new("UIStroke", LootGui)
+lootStroke.Color = Color3.fromRGB(80, 140, 220)
+lootStroke.Thickness = 1.2
+
+local lootHeader = Instance.new("Frame")
+lootHeader.Size = UDim2.new(1, 0, 0, 34)
+lootHeader.BackgroundColor3 = Color3.fromRGB(20, 23, 30)
+lootHeader.BorderSizePixel = 0
+lootHeader.Parent = LootGui
+makeDraggable(LootGui, lootHeader)
+
+local lootTitle = Instance.new("TextLabel")
+lootTitle.Size = UDim2.new(1, -104, 1, 0)
+lootTitle.Position = UDim2.new(0, 8, 0, 0)
+lootTitle.BackgroundTransparency = 1
+lootTitle.Text = "🧲 No-TP Loot"
+lootTitle.TextColor3 = Color3.fromRGB(235, 242, 255)
+lootTitle.Font = Enum.Font.GothamBold
+lootTitle.TextSize = 12
+lootTitle.TextXAlignment = Enum.TextXAlignment.Left
+lootTitle.Parent = lootHeader
+
+local lootRefresh = Instance.new("TextButton")
+lootRefresh.Size = UDim2.new(0, 60, 0, 24)
+lootRefresh.Position = UDim2.new(1, -94, 0.5, -12)
+lootRefresh.BackgroundColor3 = Color3.fromRGB(36, 68, 112)
+lootRefresh.Text = "Scan"
+lootRefresh.TextColor3 = Color3.fromRGB(255, 255, 255)
+lootRefresh.Font = Enum.Font.GothamBold
+lootRefresh.TextSize = 11
+lootRefresh.BorderSizePixel = 0
+lootRefresh.Parent = lootHeader
+Instance.new("UICorner", lootRefresh).CornerRadius = UDim.new(0, 5)
+
+local lootClose = Instance.new("TextButton")
+lootClose.Size = UDim2.new(0, 28, 0, 24)
+lootClose.Position = UDim2.new(1, -31, 0.5, -12)
+lootClose.BackgroundColor3 = Color3.fromRGB(92, 28, 34)
+lootClose.Text = "✕"
+lootClose.TextColor3 = Color3.fromRGB(255, 150, 150)
+lootClose.Font = Enum.Font.GothamBold
+lootClose.TextSize = 12
+lootClose.BorderSizePixel = 0
+lootClose.Parent = lootHeader
+Instance.new("UICorner", lootClose).CornerRadius = UDim.new(0, 5)
+
+local lootActiveBar = Instance.new("TextLabel")
+lootActiveBar.Size = UDim2.new(1, -12, 0, 22)
+lootActiveBar.Position = UDim2.new(0, 6, 0, 38)
+lootActiveBar.BackgroundColor3 = Color3.fromRGB(18, 28, 22)
+lootActiveBar.Text = "Active ON: None"
+lootActiveBar.TextColor3 = Color3.fromRGB(125, 235, 160)
+lootActiveBar.Font = Enum.Font.GothamBold
+lootActiveBar.TextSize = 10.5
+lootActiveBar.TextTruncate = Enum.TextTruncate.AtEnd
+lootActiveBar.BorderSizePixel = 0
+lootActiveBar.Parent = LootGui
+Instance.new("UICorner", lootActiveBar).CornerRadius = UDim.new(0, 5)
+
+local lootScroll = Instance.new("ScrollingFrame")
+lootScroll.Size = UDim2.new(1, -12, 1, -68)
+lootScroll.Position = UDim2.new(0, 6, 0, 64)
+lootScroll.BackgroundTransparency = 1
+lootScroll.ScrollBarThickness = 4
+lootScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+lootScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+lootScroll.Parent = LootGui
+Instance.new("UIListLayout", lootScroll).Padding = UDim.new(0, 5)
+
+local function collectLootables()
+    local items = {}
+    local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    local roots = { Workspace:FindFirstChild("Drops"), Workspace:FindFirstChild("Loot"), Workspace:FindFirstChild("Items"), Workspace }
+
+    for _, root in ipairs(roots) do
+        if root then
+            for _, desc in ipairs(root:GetDescendants()) do
+                if desc:IsA("ProximityPrompt") or desc:IsA("ClickDetector") then
+                    local parent = desc.Parent
+                    local pos = nil
+                    if parent and parent:IsA("BasePart") then
+                        pos = parent.Position
+                    elseif parent and parent:IsA("Model") then
+                        local ok, piv = pcall(function() return parent:GetPivot() end)
+                        if ok and piv then pos = piv.Position end
+                    end
+                    local dist = (hrp and pos) and (hrp.Position - pos).Magnitude or 0
+                    local name = parent and parent.Name or desc.Name
+                    if root ~= Workspace or (name:lower():find("drop") or name:lower():find("loot") or name:lower():find("cash") or name:lower():find("box") or name:lower():find("gun")) then
+                        table.insert(items, {
+                            name = name,
+                            kind = desc.ClassName == "ProximityPrompt" and "Prompt" or "Click",
+                            trigger = desc,
+                            dist = dist,
+                        })
+                    end
+                end
+            end
+        end
+    end
+    table.sort(items, function(a, b) return a.dist < b.dist end)
+    return items
+end
+
+local function claimLootItem(entry)
+    local trig = entry.trigger
+    if not trig or not trig.Parent then return false end
+    local ok = false
+    if trig:IsA("ProximityPrompt") and fireproximityprompt then
+        ok = pcall(function() fireproximityprompt(trig) end)
+    elseif trig:IsA("ClickDetector") and fireclickdetector then
+        ok = pcall(function() fireclickdetector(trig) end)
+    end
+    return ok
+end
+
+local function refreshLootGui()
+    for _, ch in ipairs(lootScroll:GetChildren()) do
+        if ch:IsA("TextButton") or ch:IsA("TextLabel") then ch:Destroy() end
+    end
+    local items = collectLootables()
+    lootTitle.Text = string.format("🧲 No-TP Loot (%d)", #items)
+    if #items == 0 then
+        local empty = Instance.new("TextLabel")
+        empty.Size = UDim2.new(1, 0, 0, 36)
+        empty.BackgroundTransparency = 1
+        empty.Text = "No nearby loot found. Tap Scan."
+        empty.TextColor3 = Color3.fromRGB(165, 172, 188)
+        empty.Font = Enum.Font.GothamMedium
+        empty.TextSize = 11.5
+        empty.Parent = lootScroll
+        return
+    end
+    for i = 1, math.min(#items, 60) do
+        local entry = items[i]
+        local row = addButton(lootScroll, string.format("[%s] %s  (%.0fm)", entry.kind, entry.name, entry.dist), function()
+            local claimed = claimLootItem(entry)
+            ActiveBadge.Text = claimed and ("Looted: " .. entry.name) or ActiveBadge.Text
+            task.delay(0.35, refreshLootGui)
+        end)
+        row.TextXAlignment = Enum.TextXAlignment.Left
+    end
+end
+
+lootRefresh.MouseButton1Click:Connect(refreshLootGui)
+lootClose.MouseButton1Click:Connect(function() LootGui.Visible = false end)
+
+local function openLootGui()
+    LootGui.Visible = not LootGui.Visible
+    if LootGui.Visible then refreshLootGui() end
+end
+
+-- ==================== GUI SELECTOR / VIEWER WINDOW ====================
+local GuiViewer = Instance.new("Frame")
+GuiViewer.Name = "GuiSelectorWindow"
+GuiViewer.Size = UDim2.new(0.84, 0, 0.72, 0)
+GuiViewer.Position = UDim2.new(0.5, 0, 0.5, 0)
+GuiViewer.AnchorPoint = Vector2.new(0.5, 0.5)
+GuiViewer.BackgroundColor3 = Color3.fromRGB(13, 14, 18)
+GuiViewer.BorderSizePixel = 0
+GuiViewer.Active = true
+GuiViewer.Visible = false
+GuiViewer.Parent = ScreenGui
+Instance.new("UICorner", GuiViewer).CornerRadius = UDim.new(0, 8)
+local gvSize = Instance.new("UISizeConstraint", GuiViewer)
+gvSize.MinSize = Vector2.new(280, 230)
+gvSize.MaxSize = Vector2.new(430, 420)
+local gvStroke = Instance.new("UIStroke", GuiViewer)
+gvStroke.Color = Color3.fromRGB(95, 195, 130)
+gvStroke.Thickness = 1.2
+
+local gvHeader = Instance.new("Frame")
+gvHeader.Size = UDim2.new(1, 0, 0, 34)
+gvHeader.BackgroundColor3 = Color3.fromRGB(20, 23, 30)
+gvHeader.BorderSizePixel = 0
+gvHeader.Parent = GuiViewer
+makeDraggable(GuiViewer, gvHeader)
+
+local gvTitle = Instance.new("TextLabel")
+gvTitle.Size = UDim2.new(1, -104, 1, 0)
+gvTitle.Position = UDim2.new(0, 8, 0, 0)
+gvTitle.BackgroundTransparency = 1
+gvTitle.Text = "🖥️ GUI Selector"
+gvTitle.TextColor3 = Color3.fromRGB(235, 242, 255)
+gvTitle.Font = Enum.Font.GothamBold
+gvTitle.TextSize = 12
+gvTitle.TextXAlignment = Enum.TextXAlignment.Left
+gvTitle.Parent = gvHeader
+
+local gvScan = Instance.new("TextButton")
+gvScan.Size = UDim2.new(0, 60, 0, 24)
+gvScan.Position = UDim2.new(1, -94, 0.5, -12)
+gvScan.BackgroundColor3 = Color3.fromRGB(36, 92, 62)
+gvScan.Text = "Scan"
+gvScan.TextColor3 = Color3.fromRGB(255, 255, 255)
+gvScan.Font = Enum.Font.GothamBold
+gvScan.TextSize = 11
+gvScan.BorderSizePixel = 0
+gvScan.Parent = gvHeader
+Instance.new("UICorner", gvScan).CornerRadius = UDim.new(0, 5)
+
+local gvClose = Instance.new("TextButton")
+gvClose.Size = UDim2.new(0, 28, 0, 24)
+gvClose.Position = UDim2.new(1, -31, 0.5, -12)
+gvClose.BackgroundColor3 = Color3.fromRGB(92, 28, 34)
+gvClose.Text = "✕"
+gvClose.TextColor3 = Color3.fromRGB(255, 150, 150)
+gvClose.Font = Enum.Font.GothamBold
+gvClose.TextSize = 12
+gvClose.BorderSizePixel = 0
+gvClose.Parent = gvHeader
+Instance.new("UICorner", gvClose).CornerRadius = UDim.new(0, 5)
+
+local gvScroll = Instance.new("ScrollingFrame")
+gvScroll.Size = UDim2.new(1, -12, 1, -44)
+gvScroll.Position = UDim2.new(0, 6, 0, 39)
+gvScroll.BackgroundTransparency = 1
+gvScroll.ScrollBarThickness = 4
+gvScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+gvScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+gvScroll.Parent = GuiViewer
+Instance.new("UIListLayout", gvScroll).Padding = UDim.new(0, 5)
+
+local function collectAllGuis()
+    local list = {}
+    local containers = { PlayerGui }
+    local okCore, coreGui = pcall(function() return game:GetService("CoreGui") end)
+    if okCore and coreGui then table.insert(containers, coreGui) end
+
+    for _, root in ipairs(containers) do
+        for _, obj in ipairs(root:GetDescendants()) do
+            if (obj:IsA("ScreenGui") or obj:IsA("BillboardGui") or obj:IsA("SurfaceGui")) and obj ~= ScreenGui then
+                table.insert(list, obj)
+            end
+        end
+    end
+    table.sort(list, function(a, b) return a.Name:lower() < b.Name:lower() end)
+    return list
+end
+
+local function isGuiShown(gui)
+    if gui:IsA("ScreenGui") or gui:IsA("BillboardGui") or gui:IsA("SurfaceGui") then
+        return gui.Enabled
+    end
+    return false
+end
+
+local function setGuiShown(gui, state)
+    pcall(function()
+        gui.Enabled = state
+        if gui:IsA("ScreenGui") and state then
+            for _, child in ipairs(gui:GetChildren()) do
+                if child:IsA("Frame") or child:IsA("ScrollingFrame") then
+                    child.Visible = true
+                end
+            end
+        end
+    end)
+end
+
+local function refreshGuiSelector()
+    for _, ch in ipairs(gvScroll:GetChildren()) do
+        if ch:IsA("TextButton") or ch:IsA("TextLabel") then ch:Destroy() end
+    end
+    local guis = collectAllGuis()
+    gvTitle.Text = string.format("🖥️ GUI Selector (%d)", #guis)
+
+    for _, gui in ipairs(guis) do
+        local shown = isGuiShown(gui)
+        local row = addButton(
+            gvScroll,
+            string.format("[%s] %s (%s)", shown and "SHOWN" or "HIDDEN", gui.Name, gui.ClassName),
+            function()
+                local nextState = not isGuiShown(gui)
+                setGuiShown(gui, nextState)
+                ActiveBadge.Text = (nextState and "Shown: " or "Hidden: ") .. gui.Name
+                task.delay(0.1, refreshGuiSelector)
+            end
+        )
+        row.TextXAlignment = Enum.TextXAlignment.Left
+    end
+end
+
+local function toggleGuiSelector()
+    GuiViewer.Visible = not GuiViewer.Visible
+    if GuiViewer.Visible then refreshGuiSelector() end
+end
+
+gvScan.MouseButton1Click:Connect(refreshGuiSelector)
+gvClose.MouseButton1Click:Connect(function() GuiViewer.Visible = false end)
+
+-- ==================== CAR DEALER FINDER (NO MECHANIC) ====================
+local CarDealerAliases = {
+    "Car Dealer", "CarDealer", "Car Dealership", "Dealership",
+    "Vehicle Dealer", "Auto Dealer", "Cars Dealer", "Dealers",
+}
+
+local function isMechanicLike(name)
+    local lower = string.lower(tostring(name or ""))
+    return lower:find("mechanic") ~= nil
+        or lower:find("repair") ~= nil
+        or lower:find("wrench") ~= nil
+        or lower:find("lsc") ~= nil
+        or lower:find("auto shop") ~= nil
+        or lower:find("vehicle shop") ~= nil
+end
+
+local function getInstancePosition(inst)
+    if not inst then return nil end
+    if inst:IsA("BasePart") then return inst.Position end
+    if inst:IsA("Model") then
+        local ok, piv = pcall(function() return inst:GetPivot() end)
+        if ok and piv then return piv.Position end
+    end
+    for _, d in ipairs(inst:GetDescendants()) do
+        if d:IsA("BasePart") then return d.Position end
+    end
+    return nil
+end
+
+local function findCarDealerInstance()
+    for _, name in ipairs(CarDealerAliases) do
+        local hit = Workspace:FindFirstChild(name, true)
+        if hit and not isMechanicLike(hit.Name) and getInstancePosition(hit) then
+            return hit
+        end
+    end
+
+    for _, desc in ipairs(Workspace:GetDescendants()) do
+        if desc:IsA("Model") or desc:IsA("BasePart") or desc:IsA("Folder") then
+            local lower = string.lower(desc.Name)
+            if not isMechanicLike(lower) and (lower:find("dealer") or lower:find("dealership")) then
+                if getInstancePosition(desc) then
+                    return desc
+                end
+            end
+        end
+    end
+
+    for _, tag in ipairs({ "CarDealer", "Dealership", "VehicleDealer" }) do
+        local tagged = CollectionService:GetTagged(tag)
+        for _, inst in ipairs(tagged) do
+            if not isMechanicLike(inst.Name) and getInstancePosition(inst) then
+                return inst
+            end
+        end
+    end
+
+    return nil
+end
+
+-- ==================== VEHICLE UNLOCK / GRANT HELPER ====================
+local VehicleFolders = { "Cars", "Bikes", "Vehicles", "DealerCars", "SpawnedCars" }
+
+local function giveAllVehicles()
+    local touched = 0
+    for _, folderName in ipairs(VehicleFolders) do
+        local folder = Workspace:FindFirstChild(folderName, true)
+        if folder then
+            for _, desc in ipairs(folder:GetDescendants()) do
+                if desc:IsA("VehicleSeat") or desc:IsA("Seat") then
+                    desc.Disabled = false
+                    touched += 1
+                elseif desc:IsA("ProximityPrompt") then
+                    desc.Enabled = true
+                    touched += 1
+                end
+            end
+        end
+    end
+
+    for _, desc in ipairs(ReplicatedStorage:GetDescendants()) do
+        if desc:IsA("RemoteEvent") then
+            local lower = desc.Name:lower()
+            if lower:find("vehicle") or lower:find("car") or lower:find("garage") or lower:find("dealer") then
+                if lower:find("give") or lower:find("claim") or lower:find("unlock") or lower:find("spawn") then
+                    pcall(function() desc:FireServer("all") end)
+                    pcall(function() desc:FireServer() end)
+                end
+            end
+        end
+    end
+
+    ActiveBadge.Text = string.format("Vehicles synced (%d)", touched)
+end
+
+-- ==================== CREATE TOP TABS ====================
+local mainL, mainR       = createTopTab("Main")
+local combatL, combatR   = createTopTab("Combat")
+local espL, espR         = createTopTab("Esp")
+local playersL, playersR = createTopTab("Players")
+local farmsL, farmsR     = createTopTab("Farms")
+local miscL, miscR       = createTopTab("Misc")
+local setL, setR         = createTopTab("Settings")
+selectTab("Main")
+
+-- ==================== TAB: MAIN ====================
+addSection(mainL, "No-TP Loot & GUI")
+addButton(mainL, "🧲 Open / Close No-TP Loot GUI", openLootGui)
+addButton(mainL, "🖥️ Open / Close GUI Selector", toggleGuiSelector)
+addButton(mainL, "⚡ Claim Closest Loot (No TP)", function()
+    local items = collectLootables()
+    if items[1] then
+        claimLootItem(items[1])
+        ActiveBadge.Text = "Looted: " .. items[1].name
+    end
+end)
+addToggle(mainL, "Auto Pick Drops (No TP)", "AutoPickDrops")
+
+addSection(mainL, "Safe / Inventory")
+addButton(mainL, "Open / Sync Safe", function()
+    if InvRemotes and InvRemotes:FindFirstChild("Act") then
+        pcall(function() InvRemotes.Act:FireServer("open") end)
+        pcall(function() InvRemotes.Act:FireServer("ask") end)
+    end
+end)
+addButton(mainL, "Store All Items in Safe", function()
+    if InvRemotes and InvRemotes:FindFirstChild("Act") then
+        pcall(function() InvRemotes.Act:FireServer("all") end)
+    end
+end)
+
+addSection(mainR, "Quick Teleports (No Turfs)")
+local AllTeleports = {
+    { id = "Spot_CarDealer",   label = "Car Dealer (Auto-Find)", dynamic = "CarDealer" },
+    { id = "Spot_SourPatch",   label = "Sour Patch Dealer",      path = { "Sour Patch Dealer" } },
+    { id = "Spot_Pot",         label = "Cooking Pot",            path = { "Pot" } },
+    { id = "Spot_Pawn",        label = "Pawn Shop",              path = { "Pawn shop" } },
+    { id = "Spot_Teller",      label = "Bank Teller",            path = { "Teller" } },
+    { id = "Spot_Jeweler",     label = "Jeweler",                path = { "Jeweler" } },
+    { id = "Spot_Uptown",      label = "Uptown Fits",            path = { "Uptown Fits" } },
+    { id = "Spot_901",         label = "901 Drip",               path = { "901 Drip" } },
+    { id = "Spot_PetStore",    label = "Pet Store",              path = { "Pet store" } },
+    { id = "Spot_Laundry",     label = "Laundry",                path = { "Laundry" } },
+    { id = "Spot_Barber",      label = "Barber",                 path = { "Barber" } },
+    { id = "Spot_Tattoo",      label = "Tattoo Artist",          path = { "Tattoo artist" } },
+    { id = "Spot_DeskOfficer", label = "Desk Officer",           path = { "Desk officer" } },
+    { id = "Spot_Hospital",    label = "Hospital Spawn",         path = { "Hospital Spawn" } },
+    { id = "Spot_Studio",      label = "Studio Spawn",           path = { "Studio Spawn" } },
+    { id = "Spot_CaneSpawn",   label = "Cane Creek Spawn",       path = { "Cane Creek Spawn" } },
+    { id = "Spot_DolphSpawn",  label = "Dolph Ave Spawn",        path = { "Dolph Ave Spawn" } },
+    { id = "Spot_GivenSpawn",  label = "Given Ave Spawn",        path = { "Given Ave Spawn" } },
+    { id = "Spot_FrontSpawn",  label = "Front Street Spawn",     path = { "Front Street Spawn" } },
+}
+
+local FAV_FILE = "south_memphis_fav_tps.json"
+local FavTeleports = {}
+if isfile and readfile and isfile(FAV_FILE) then
+    local ok, data = pcall(function() return HttpService:JSONDecode(readfile(FAV_FILE)) end)
+    if ok and type(data) == "table" then FavTeleports = data end
+end
+
+local function resolveTeleportEntry(tp)
+    if tp.dynamic == "CarDealer" then
+        local dealer = findCarDealerInstance()
+        return getInstancePosition(dealer), dealer and dealer.Name or nil
+    end
+    local cur = Workspace
+    for _, seg in ipairs(tp.path or {}) do
+        cur = cur and cur:FindFirstChild(seg)
+    end
+    return getInstancePosition(cur), cur and cur.Name or nil
+end
+
+for _, tp in ipairs(AllTeleports) do
+    local prefix = FavTeleports[tp.id] and "⭐ " or ""
+    addButton(mainR, prefix .. tp.label, function()
+        local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        local pos, foundName = resolveTeleportEntry(tp)
+        if hrp and pos then
+            hrp.CFrame = CFrame.new(pos + Vector3.new(0, 5, 0))
+            if tp.dynamic == "CarDealer" and foundName then
+                ActiveBadge.Text = "TP: " .. foundName
+            end
+        elseif tp.dynamic == "CarDealer" then
+            ActiveBadge.Text = "Car Dealer not found"
+        end
+    end)
+end
+
+-- ==================== TAB: COMBAT ====================
+local fovLabel, fovFill
+addSection(combatL, "Aim Modes")
+local aimModes = { "Legit", "Rage", "Blatant" }
+local aimModeBtn = addButton(combatL, "Aim Mode: Legit", function() end)
+aimModeBtn.MouseButton1Click:Connect(function()
+    local idx = table.find(aimModes, Flags.AimMode) or 1
+    Flags.AimMode = aimModes[(idx % #aimModes) + 1]
+    Flags.AimFOV = math.clamp(Flags.AimFOV, 30, 600)
+    aimModeBtn.Text = "Aim Mode: " .. Flags.AimMode
+    if fovLabel then fovLabel.Text = "Aim FOV: " .. tostring(Flags.AimFOV) end
+    if fovFill then fovFill.Size = UDim2.new((Flags.AimFOV - 30) / 570, 0, 1, 0) end
+end)
+addToggle(combatL, "Aimbot (Lock Target)", "Aimbot")
+addToggle(combatL, "Aim Assist (Smooth Pull)", "AimAssist")
+addToggle(combatL, "Silent Aim (No Cam Move)", "SilentAim")
+
+addSection(combatR, "Targeting & Checks")
+local partBtn = addButton(combatR, "Target Part: Head", function() end)
+partBtn.MouseButton1Click:Connect(function()
+    Flags.AimPart = (Flags.AimPart == "Head") and "HumanoidRootPart" or "Head"
+    partBtn.Text = "Target Part: " .. (Flags.AimPart == "Head" and "Head" or "Torso (HRP)")
+end)
+addToggle(combatR, "Show FOV Circle", "ShowFOV")
+addToggle(combatR, "Wall Check", "WallCheck")
+addToggle(combatR, "Team Check", "TeamCheck")
+
+fovLabel = Instance.new("TextLabel")
+fovLabel.Size = UDim2.new(1, 0, 0, 18)
+fovLabel.BackgroundTransparency = 1
+fovLabel.Text = "Aim FOV: " .. tostring(Flags.AimFOV)
+fovLabel.TextColor3 = Color3.fromRGB(220, 228, 245)
+fovLabel.Font = Enum.Font.GothamBold
+fovLabel.TextSize = 11
+fovLabel.TextXAlignment = Enum.TextXAlignment.Left
+fovLabel.Parent = combatR
+
+local fovBar = Instance.new("TextButton")
+fovBar.Size = UDim2.new(1, 0, 0, 18)
+fovBar.BackgroundColor3 = Color3.fromRGB(34, 38, 48)
+fovBar.Text = ""
+fovBar.AutoButtonColor = false
+fovBar.BorderSizePixel = 0
+fovBar.Parent = combatR
+Instance.new("UICorner", fovBar).CornerRadius = UDim.new(0, 4)
+fovFill = Instance.new("Frame")
+fovFill.Size = UDim2.new(math.clamp((Flags.AimFOV - 30) / 570, 0, 1), 0, 1, 0)
+fovFill.BackgroundColor3 = Color3.fromRGB(65, 165, 255)
+fovFill.BorderSizePixel = 0
+fovFill.Parent = fovBar
+Instance.new("UICorner", fovFill).CornerRadius = UDim.new(0, 4)
+
+local draggingFOV = false
+local function setFOVFromX(x)
+    local rel = math.clamp((x - fovBar.AbsolutePosition.X) / fovBar.AbsoluteSize.X, 0, 1)
+    Flags.AimFOV = math.clamp(math.floor(30 + rel * 570), 30, 600)
+    fovLabel.Text = "Aim FOV: " .. tostring(Flags.AimFOV)
+    fovFill.Size = UDim2.new((Flags.AimFOV - 30) / 570, 0, 1, 0)
+end
+fovBar.InputBegan:Connect(function(inp)
+    if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType.Touch then
+        draggingFOV = true
+        setFOVFromX(inp.Position.X)
+    end
+end)
+table.insert(activeConnections, UserInputService.InputChanged:Connect(function(inp)
+    if draggingFOV and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType.Touch) then
+        setFOVFromX(inp.Position.X)
+    end
+end))
+table.insert(activeConnections, UserInputService.InputEnded:Connect(function(inp)
+    if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType.Touch then
+        draggingFOV = false
+    end
+end))
+
+-- ==================== TAB: ESP ====================
+addSection(espL, "Player ESP")
+addToggle(espL, "Master ESP Toggle", "ESPEnabled")
+addToggle(espL, "2D Box ESP", "ESPBoxes")
+addToggle(espL, "Name Tags", "ESPNames")
+addToggle(espL, "Health Tags", "ESPHealth")
+addToggle(espL, "Distance Tags", "ESPDistance")
+addToggle(espL, "Tracers", "ESPTracers")
+addToggle(espL, "Highlight / Chams", "ESPHighlight")
+addToggle(espL, "Team Check", "ESPTeamCheck")
+
+addSection(espR, "World & Job ESP")
+addToggle(espR, "Drops ESP", "ESPDrops")
+addToggle(espR, "Cars & Bikes ESP", "ESPCars")
+addToggle(espR, "Box Pickup/Dropoff ESP", "ESPBoxSpots")
+
+-- ==================== TAB: PLAYERS ====================
+addSection(playersL, "Backpack -> Safe")
+local safeHudList = {}
+local function rebuildSafeHud(safeList)
+    for _, b in ipairs(safeHudList) do pcall(function() b:Destroy() end) end
+    table.clear(safeHudList)
+    for _, t in ipairs(LocalPlayer.Backpack:GetChildren()) do
+        if t:IsA("Tool") then
+            local b = addButton(playersL, "🎒 " .. t.Name .. " [Store]", function()
+                if InvRemotes and InvRemotes:FindFirstChild("Act") then
+                    pcall(function() InvRemotes.Act:FireServer("open") end)
+                    pcall(function() InvRemotes.Act:FireServer("all") end)
+                end
+            end)
+            table.insert(safeHudList, b)
+        end
+    end
+    if type(safeList) == "table" then
+        for slotIdx, item in pairs(safeList) do
+            local name = type(item) == "table" and (item.Name or item.name or item.Id or tostring(slotIdx)) or tostring(item)
+            local b = addButton(playersR, "🔐 " .. name .. " [Take]", function()
+                if InvRemotes and InvRemotes:FindFirstChild("Act") then
+                    pcall(function() InvRemotes.Act:FireServer("move", slotIdx, "backpack", 1) end)
+                end
+            end)
+            table.insert(safeHudList, b)
+        end
+    end
+end
+addButton(playersR, "Refresh Safe / Backpack", function()
+    if InvRemotes and InvRemotes:FindFirstChild("Act") then pcall(function() InvRemotes.Act:FireServer("ask") end) end
+    rebuildSafeHud(nil)
+end)
+if InvRemotes and InvRemotes:FindFirstChild("State") then
+    table.insert(activeConnections, InvRemotes.State.OnClientEvent:Connect(function(data)
+        if type(data) == "table" then rebuildSafeHud(data.Safe or data.safe or data.Storage) end
+    end))
+end
+
+-- ==================== TAB: FARMS ====================
+addSection(farmsL, "Box Job")
+local boxModes = { "Legit", "Rage", "Blatant" }
+local boxModeBtn = addButton(farmsL, "Box Mode: Legit (Walk)", function() end)
+boxModeBtn.MouseButton1Click:Connect(function()
+    local idx = table.find(boxModes, Flags.BoxMode) or 1
+    Flags.BoxMode = boxModes[(idx % #boxModes) + 1]
+    local desc = Flags.BoxMode == "Legit" and " (Walk)" or (Flags.BoxMode == "Rage" and " (Tween)" or " (Instant TP)")
+    boxModeBtn.Text = "Box Mode: " .. Flags.BoxMode .. desc
+end)
+addToggle(farmsL, "Auto Box Job", "AutoBoxJob")
+
+addSection(farmsR, "Jobs & Looting")
+addButton(farmsR, "Open No-TP Loot GUI", openLootGui)
+addToggle(farmsR, "Auto Pick Drops (No TP)", "AutoPickDrops")
+addToggle(farmsR, "Auto Sour Patch", "AutoSourPatch")
+addToggle(farmsR, "Auto Cleaning Job", "AutoClean")
+
+-- ==================== TAB: MISC ====================
+addSection(miscL, "Car Mods")
+addButton(miscL, "🚗 Give All Vehicles", giveAllVehicles)
+addToggle(miscL, "Unlock All Cars & Bikes", "UnlockCars")
+
+addSection(miscR, "Movement & Stamina")
+addToggle(miscR, "Infinite Stamina", "InfStamina")
+addToggle(miscR, "Infinite Jump", "InfJump")
+addToggle(miscR, "Noclip", "Noclip")
+addToggle(miscR, "WalkSpeed (48)", "WalkSpeedMod")
+
+-- ==================== TAB: SETTINGS ====================
+addSection(setL, "Gameplay & Pause")
+addToggle(setL, "Bypass Gameplay Pause", "BypassPause", function(active)
+    pcall(function() game:GetService("GuiService"):SetGameplayPausedNotificationEnabled(not active) end)
+end)
+addButton(setL, "Toggle No-TP Loot GUI", openLootGui)
+addButton(setL, "Toggle GUI Selector", toggleGuiSelector)
+
+addSection(setR, "Live Active (ON) List")
+local activeListLabel = Instance.new("TextLabel")
+activeListLabel.Size = UDim2.new(1, 0, 0, 72)
+activeListLabel.BackgroundColor3 = Color3.fromRGB(18, 22, 28)
+activeListLabel.Text = "Nothing is ON yet."
+activeListLabel.TextColor3 = Color3.fromRGB(145, 235, 175)
+activeListLabel.Font = Enum.Font.Code
+activeListLabel.TextSize = 11
+activeListLabel.TextWrapped = true
+activeListLabel.TextYAlignment = Enum.TextYAlignment.Top
+activeListLabel.BorderSizePixel = 0
+activeListLabel.Parent = setR
+Instance.new("UICorner", activeListLabel).CornerRadius = UDim.new(0, 5)
+
+addButton(setR, "Turn ALL Features OFF", function()
+    for key, val in pairs(Flags) do
+        if type(val) == "boolean" then Flags[key] = false end
+    end
+    for _, fn in ipairs(toggleRefreshers) do pcall(fn) end
+    notifyActiveStateChanged()
+end)
+
+addButton(setR, "Hide to Pill", function()
+    MainFrame.Visible = false
+    ReopenBtn.Visible = true
+end)
+
+local function cleanupAll()
+    for k, v in pairs(Flags) do if type(v) == "boolean" then Flags[k] = false end end
+    for _, c in ipairs(activeConnections) do pcall(function() c:Disconnect() end) end
+    table.clear(activeConnections)
+    for _, d in ipairs(drawingObjects) do pcall(function() d:Remove() end) end
+    table.clear(drawingObjects)
+    pcall(function() ESPFolder:Destroy() end)
+    pcall(function() ScreenGui:Destroy() end)
+    _G.SouthMemphisHubLoaded = nil
+    _G.SouthMemphisHubCleanup = nil
+end
+_G.SouthMemphisHubCleanup = cleanupAll
+
+addButton(setR, "Destroy / Unload Hub", cleanupAll)
+
+table.insert(activeStateListeners, function(list)
+    if #list == 0 then
+        ActiveBadge.Text = "ON: None"
+        ReopenBtn.Text = "🔥 Open Hub (0 ON)"
+        lootActiveBar.Text = "Active ON: None"
+        activeListLabel.Text = "Nothing is ON yet."
+    else
+        local summary = table.concat(list, ", ")
+        ActiveBadge.Text = string.format("ON (%d): %s", #list, summary)
+        ReopenBtn.Text = string.format("🔥 Open Hub (%d ON)", #list)
+        lootActiveBar.Text = string.format("Active ON (%d): %s", #list, summary)
+        activeListLabel.Text = "• " .. table.concat(list, "\n• ")
+    end
+end)
+
+HideBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = false
+    ReopenBtn.Visible = true
+end)
+ReopenBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = true
+    ReopenBtn.Visible = false
+end)
+CloseBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = false
+    ReopenBtn.Visible = true
+end)
+
+-- ==================== BOX JOB HELPERS & LOOPS ====================
+local function getNearestTagged(tag, hrp)
+    local best, bestDist = nil, math.huge
+    for _, inst in ipairs(CollectionService:GetTagged(tag)) do
+        local pos = inst:IsA("BasePart") and inst.Position or (inst:IsA("Model") and inst:GetPivot().Position)
+        if pos then
+            local d = (pos - hrp.Position).Magnitude
+            if d < bestDist then bestDist = d; best = inst end
+        end
+    end
+    return best
+end
+
+local function moveToSpot(hrp, hum, targetPos)
+    if Flags.BoxMode == "Blatant" then
+        hrp.CFrame = CFrame.new(targetPos + Vector3.new(0, 3, 0))
+        task.wait(0.1)
+    elseif Flags.BoxMode == "Rage" then
+        local dist = (targetPos - hrp.Position).Magnitude
+        local dur = math.clamp(dist / 65, 0.2, 2.5)
+        local tw = TweenService:Create(hrp, TweenInfo.new(dur, Enum.EasingStyle.Linear), { CFrame = CFrame.new(targetPos + Vector3.new(0, 3, 0)) })
+        tw:Play()
+        tw.Completed:Wait()
+    else
+        hum:MoveTo(targetPos)
+        local t0 = tick()
+        while (hrp.Position - targetPos).Magnitude > 6 and tick() - t0 < 6 and Flags.AutoBoxJob do
+            task.wait(0.1)
+        end
+    end
+end
+
+table.insert(activeConnections, UserInputService.JumpRequest:Connect(function()
+    if Flags.InfJump and LocalPlayer.Character then
+        local hum = LocalPlayer.Character:FindFirstChildWhichIsA("Humanoid")
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end
+end))
+
+table.insert(activeConnections, RunService.Stepped:Connect(function()
+    if Flags.InfStamina then pcall(function() LocalPlayer:SetAttribute("Stamina", 100) end) end
+    if Flags.BypassPause then
+        pcall(function()
+            local gp = game:GetService("CoreGui"):FindFirstChild("RobloxGui") and game:GetService("CoreGui").RobloxGui:FindFirstChild("GameplayPaused")
+            if gp then gp.Visible = false end
+        end)
+    end
+    if Flags.Noclip and LocalPlayer.Character then
+        for _, p in ipairs(LocalPlayer.Character:GetDescendants()) do
+            if p:IsA("BasePart") and p.CanCollide then p.CanCollide = false end
+        end
+    end
+    if Flags.WalkSpeedMod and LocalPlayer.Character then
+        local hum = LocalPlayer.Character:FindFirstChildWhichIsA("Humanoid")
+        if hum and hum.WalkSpeed ~= Flags.WalkSpeed then hum.WalkSpeed = Flags.WalkSpeed end
+    end
+end))
+
+task.spawn(function()
+    while ScreenGui.Parent do
+        if Flags.AutoBoxJob then
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            if hrp and hum and hum.Health > 0 then
+                local carrying = char:GetAttribute("Carrying") == true
+                local spot = getNearestTagged(carrying and "BoxDropoff" or "BoxPickup", hrp)
+                if spot then
+                    local pos = spot:IsA("BasePart") and spot.Position or spot:GetPivot().Position
+                    moveToSpot(hrp, hum, pos)
+                    local prompt = spot:FindFirstChildOfClass("ProximityPrompt")
+                    if prompt and fireproximityprompt then pcall(function() fireproximityprompt(prompt) end) end
+                end
+            end
+            task.wait(0.25)
+        else
+            task.wait(0.4)
+        end
+    end
+end)
+
+task.spawn(function()
+    while ScreenGui.Parent do
+        if Flags.AutoSourPatch and SourPatchRemote then
+            local stage = LocalPlayer:GetAttribute("OrderStage")
+            if stage == "open" then
+                pcall(function() SourPatchRemote:FireServer("give") end)
+            else
+                pcall(function() SourPatchRemote:FireServer("knock") end)
+            end
+        end
+
+        if Flags.AutoPickDrops then
+            local items = collectLootables()
+            for i = 1, math.min(#items, 12) do
+                claimLootItem(items[i])
+            end
+        end
+
+        if Flags.AutoClean and CleaningRemote then
+            pcall(function() CleaningRemote:FireServer() end)
+        end
+
+        if Flags.UnlockCars then
+            for _, folderName in ipairs(VehicleFolders) do
+                local f = Workspace:FindFirstChild(folderName, true)
+                if f then
+                    for _, d in ipairs(f:GetDescendants()) do
+                        if d:IsA("VehicleSeat") or d:IsA("Seat") then d.Disabled = false
+                        elseif d:IsA("ProximityPrompt") then d.Enabled = true end
+                    end
+                end
+            end
+        end
+        task.wait(0.45)
+    end
+end)
+
+-- ==================== COMBAT / AIM + ESP ENGINE ====================
+local function getModeSettings()
+    local clampedFov = math.clamp(Flags.AimFOV, 30, 600)
+    if Flags.AimMode == "Legit" then return { fov = clampedFov, aimbotSmooth = 0.22, assistSmooth = 0.08, requireRMB = true }
+    elseif Flags.AimMode == "Rage" then return { fov = clampedFov, aimbotSmooth = 0.65, assistSmooth = 0.28, requireRMB = true }
+    else return { fov = clampedFov, aimbotSmooth = 1.0, assistSmooth = 0.55, requireRMB = false } end
+end
+
+local function isTargetVisible(targetPart)
+    if not Flags.WallCheck then return true end
+    local origin = Camera.CFrame.Position
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = { LocalPlayer.Character, Camera }
+    local res = Workspace:Raycast(origin, targetPart.Position - origin, params)
+    if not res then return true end
+    return res.Instance:IsDescendantOf(targetPart.Parent)
+end
+
+local function getClosestTarget(maxFov)
+    local mousePos = UserInputService:GetMouseLocation()
+    local bestPart, bestDist = nil, maxFov or 9999
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            if Flags.TeamCheck and plr.Team and LocalPlayer.Team and plr.Team == LocalPlayer.Team then continue end
+            local char = plr.Character
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            local part = char and (char:FindFirstChild(Flags.AimPart) or char:FindFirstChild("HumanoidRootPart"))
+            if hum and hum.Health > 0 and part then
+                local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
+                if onScreen or Flags.AimMode == "Blatant" then
+                    local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
+                    if dist < bestDist and isTargetVisible(part) then bestDist = dist; bestPart = part end
+                end
+            end
+        end
+    end
+    return bestPart
+end
+
+local FOVCircle = nil
+pcall(function()
+    if Drawing then
+        FOVCircle = Drawing.new("Circle")
+        FOVCircle.Thickness = 1.5
+        FOVCircle.NumSides = 64
+        FOVCircle.Filled = false
+        FOVCircle.Transparency = 0.85
+        FOVCircle.Color = Color3.fromRGB(65, 165, 255)
+        FOVCircle.Visible = false
+        table.insert(drawingObjects, FOVCircle)
+    end
+end)
+
+local playerESPs, worldESPs = {}, {}
+
+local function createPlayerESP(plr)
+    if plr == LocalPlayer or playerESPs[plr] then return end
+    local entry = {}
+    pcall(function()
+        if Drawing then
+            local box = Drawing.new("Square"); box.Thickness = 1.4; box.Filled = false; box.Visible = false
+            entry.Box = box; table.insert(drawingObjects, box)
+            local tracer = Drawing.new("Line"); tracer.Thickness = 1.2; tracer.Visible = false
+            entry.Tracer = tracer; table.insert(drawingObjects, tracer)
+        end
+    end)
+    local bb = Instance.new("BillboardGui")
+    bb.Size = UDim2.new(0, 180, 0, 44); bb.StudsOffset = Vector3.new(0, 3.2, 0); bb.AlwaysOnTop = true; bb.Enabled = false; bb.Parent = ESPFolder
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 1, 0); lbl.BackgroundTransparency = 1; lbl.TextStrokeTransparency = 0.25; lbl.Font = Enum.Font.GothamBold; lbl.TextSize = 11; lbl.Parent = bb
+    entry.Billboard = bb; entry.Label = lbl
+    playerESPs[plr] = entry
+end
+
+local function removePlayerESP(plr)
+    local entry = playerESPs[plr]
+    if not entry then return end
+    if entry.Highlight then pcall(function() entry.Highlight:Destroy() end) end
+    if entry.Billboard then pcall(function() entry.Billboard:Destroy() end) end
+    if entry.Box then pcall(function() entry.Box:Remove() end) end
+    if entry.Tracer then pcall(function() entry.Tracer:Remove() end) end
+    playerESPs[plr] = nil
+end
+
+for _, plr in ipairs(Players:GetPlayers()) do createPlayerESP(plr) end
+table.insert(activeConnections, Players.PlayerAdded:Connect(createPlayerESP))
+table.insert(activeConnections, Players.PlayerRemoving:Connect(removePlayerESP))
+
+local function clearWorldESP()
+    for inst, data in pairs(worldESPs) do
+        if data.Billboard then pcall(function() data.Billboard:Destroy() end) end
+        worldESPs[inst] = nil
+    end
+end
+
+local function syncWorldESPGroup(instances, prefix, color)
+    for _, inst in ipairs(instances) do
+        local anchor = inst:IsA("BasePart") and inst or (inst:IsA("Model") and (inst.PrimaryPart or inst:FindFirstChildWhichIsA("BasePart", true)))
+        if anchor and not worldESPs[inst] then
+            local bb = Instance.new("BillboardGui")
+            bb.Size = UDim2.new(0, 140, 0, 24); bb.StudsOffset = Vector3.new(0, 2, 0); bb.AlwaysOnTop = true; bb.Adornee = anchor; bb.Parent = ESPFolder
+            local lbl = Instance.new("TextLabel")
+            lbl.Size = UDim2.new(1, 0, 1, 0); lbl.BackgroundTransparency = 1; lbl.Text = prefix .. " " .. inst.Name; lbl.TextColor3 = color; lbl.TextStrokeTransparency = 0.3; lbl.Font = Enum.Font.GothamBold; lbl.TextSize = 11; lbl.Parent = bb
+            worldESPs[inst] = { Billboard = bb, Label = lbl }
+        end
+    end
+end
+
+task.spawn(function()
+    while ScreenGui.Parent do
+        clearWorldESP()
+        if Flags.ESPEnabled then
+            if Flags.ESPDrops then local f = Workspace:FindFirstChild("Drops"); if f then syncWorldESPGroup(f:GetChildren(), "🍬", Color3.fromRGB(255, 195, 70)) end end
+            if Flags.ESPCars then
+                for _, n in ipairs({ "Cars", "Bikes" }) do local f = Workspace:FindFirstChild(n); if f then syncWorldESPGroup(f:GetChildren(), "🚗", Color3.fromRGB(90, 215, 255)) end end
+            end
+            if Flags.ESPBoxSpots then
+                syncWorldESPGroup(CollectionService:GetTagged("BoxPickup"), "📦+", Color3.fromRGB(80, 235, 130))
+                syncWorldESPGroup(CollectionService:GetTagged("BoxDropoff"), "📦→", Color3.fromRGB(255, 130, 90))
+            end
+        end
+        task.wait(1.0)
+    end
+end)
+
+table.insert(activeConnections, RunService.RenderStepped:Connect(function()
+    Camera = Workspace.CurrentCamera
+    if not ScreenGui.Parent or not Camera then return end
+    local cfg = getModeSettings()
+    if FOVCircle then
+        FOVCircle.Visible = Flags.ShowFOV
+        if FOVCircle.Visible then FOVCircle.Position = UserInputService:GetMouseLocation(); FOVCircle.Radius = cfg.fov end
+    end
+
+    local localHrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    for plr, entry in pairs(playerESPs) do
+        local char = plr.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        local head = char and char:FindFirstChild("Head")
+        local isTeam = Flags.ESPTeamCheck and plr.Team and LocalPlayer.Team and plr.Team == LocalPlayer.Team
+        local valid = Flags.ESPEnabled and not isTeam and char and hum and hum.Health > 0 and hrp
+        if not valid then
+            if entry.Box then entry.Box.Visible = false end
+            if entry.Tracer then entry.Tracer.Visible = false end
+            if entry.Billboard then entry.Billboard.Enabled = false end
+            if entry.Highlight then entry.Highlight.Enabled = false end
+        else
+            local col = (plr.Team and plr.Team.TeamColor.Color) or Color3.fromRGB(255, 95, 95)
+            if Flags.ESPHighlight then
+                if not entry.Highlight then
+                    local hl = Instance.new("Highlight"); hl.FillTransparency = 0.65; hl.OutlineTransparency = 0.1; hl.Parent = ESPFolder; entry.Highlight = hl
+                end
+                entry.Highlight.Adornee = char; entry.Highlight.FillColor = col; entry.Highlight.Enabled = true
+            elseif entry.Highlight then entry.Highlight.Enabled = false end
+
+            local rootPos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
+            local topPos = Camera:WorldToViewportPoint((head and head.Position or hrp.Position) + Vector3.new(0, 1.1, 0))
+            local botPos = Camera:WorldToViewportPoint(hrp.Position - Vector3.new(0, 3.0, 0))
+            if entry.Box then
+                if onScreen and Flags.ESPBoxes then
+                    local h = math.max(12, math.abs(botPos.Y - topPos.Y)); local w = h * 0.58
+                    entry.Box.Size = Vector2.new(w, h); entry.Box.Position = Vector2.new(rootPos.X - w / 2, topPos.Y); entry.Box.Color = col; entry.Box.Visible = true
+                else entry.Box.Visible = false end
+            end
+            if entry.Tracer then
+                if onScreen and Flags.ESPTracers then
+                    entry.Tracer.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y); entry.Tracer.To = Vector2.new(rootPos.X, botPos.Y); entry.Tracer.Color = col; entry.Tracer.Visible = true
+                else entry.Tracer.Visible = false end
+            end
+            if entry.Billboard then
+                local parts = {}
+                if Flags.ESPNames then table.insert(parts, plr.DisplayName) end
+                if Flags.ESPHealth then table.insert(parts, string.format("[%d HP]", math.floor(hum.Health))) end
+                if Flags.ESPDistance and localHrp then table.insert(parts, string.format("%.0fm", (hrp.Position - localHrp.Position).Magnitude)) end
+                if #parts > 0 and onScreen then
+                    entry.Label.Text = table.concat(parts, " "); entry.Label.TextColor3 = col; entry.Billboard.Adornee = head or hrp; entry.Billboard.Enabled = true
+                else entry.Billboard.Enabled = false end
+            end
+        end
+    end
+
+    if not Flags.Aimbot and not Flags.AimAssist then return end
+    local rmbDown = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+    local lmbDown = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+    if Flags.Aimbot and (not cfg.requireRMB or rmbDown or (Flags.AimMode == "Rage" and lmbDown)) then
+        local target = getClosestTarget(cfg.fov)
+        if target then Camera.CFrame = Camera.CFrame:Lerp(CFrame.lookAt(Camera.CFrame.Position, target.Position), cfg.aimbotSmooth) end
+    elseif Flags.AimAssist and (rmbDown or lmbDown or Flags.AimMode == "Blatant") then
+        local target = getClosestTarget(cfg.fov)
+        if target then Camera.CFrame = Camera.CFrame:Lerp(CFrame.lookAt(Camera.CFrame.Position, target.Position), cfg.assistSmooth) end
+    end
+end))
+
+pcall(function()
+    if hookmetamethod and getnamecallmethod and checkcaller then
+        local oldNamecall
+        oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+            if Flags.SilentAim and not checkcaller() and self == Workspace and getnamecallmethod() == "Raycast" then
+                local target = getClosestTarget(getModeSettings().fov)
+                if target then
+                    local args = { ... }
+                    if typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
+                        args[2] = (target.Position - args[1]).Unit * args[2].Magnitude
+                        return oldNamecall(self, unpack(args))
+                    end
+                end
+            end
+            return oldNamecall(self, ...)
+        end)
+        local oldIndex
+        oldIndex = hookmetamethod(game, "__index", function(self, key)
+            if Flags.SilentAim and not checkcaller() and self:IsA("Mouse") and (key == "Hit" or key == "Target") then
+                local target = getClosestTarget(getModeSettings().fov)
+                if target then return key == "Hit" and target.CFrame or target end
+            end
+            return oldIndex(self, key)
+        end)
+    end
+end)
+
+pcall(function()
+    game:GetService("StarterGui"):SetCore("SendNotification", {
+        Title = "South Memphis Forge v4.4",
+        Text = "FOV fix + Give All Vehicles merged!",
+        Duration = 4
+    })
+end)
