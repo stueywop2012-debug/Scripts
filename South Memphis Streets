@@ -1,6 +1,6 @@
--- [[ [🔥] South Memphis Streets - DARK FORGE HUB v4.9 (SABLE UI + STAFF AUTO-HOP + SERVER PICKER) ]]
--- Single-file standalone Luau | Touch + Mouse | Keybinds Dock | Server List & Manual JobId Picker
--- Auto-Hop on Staff | Far-Reach Loot | Hitbox 1-25 | Dealership Fix | Staff Watcher | Clean Unload
+-- [[ [🔥] South Memphis Streets - DARK FORGE HUB v5.0 (EXPRESS V9.4 UI + DEDUPED + MODES) ]]
+-- Single-file standalone Luau | Responsive Mobile/PC UIScale | Legit / Rage / Brilliance Profiles
+-- Far-Reach Loot | Hitbox 1-25 | Strict Dealership TP | Spectator + Avatar | Staff Watcher + Auto-Hop
 -- Everything starts OFF until you toggle it ON!
 
 local Players = game:GetService("Players")
@@ -21,15 +21,43 @@ local InvRemotes = ReplicatedStorage:FindFirstChild("Inventory") and ReplicatedS
 local SourPatchRemote = ReplicatedStorage:FindFirstChild("SourPatchRemote")
 local CleaningRemote = ReplicatedStorage:FindFirstChild("Cleaning")
 
+local ModeProfiles = {
+    Legit = {
+        jobDelay = 1.15,
+        lootBatch = 6,
+        lootReach = 75,
+        aimFov = 110,
+        hitboxScale = 3,
+    },
+    Rage = {
+        jobDelay = 0.45,
+        lootBatch = 16,
+        lootReach = 180,
+        aimFov = 260,
+        hitboxScale = 14,
+    },
+    Brilliance = {
+        jobDelay = 0.25,
+        lootBatch = 24,
+        lootReach = 250,
+        aimFov = 420,
+        hitboxScale = 22,
+    },
+}
+
 local Flags = {
+    JobMode = "Legit",
+    AimMode = "Legit",
+
+    -- Jobs & Loot (single copy each)
     AutoBoxJob = false,
     AutoSourPatch = false,
-    AutoPickDrops = false,
     AutoClean = false,
+    AutoPickDrops = false,
     FarReachLoot = false,
     LootReach = 120,
 
-    AimMode = "Legit",
+    -- Combat & Targeting
     Aimbot = false,
     AimAssist = false,
     SilentAim = false,
@@ -45,18 +73,20 @@ local Flags = {
     DrawSnapline = false,
     CombatBanner = false,
 
+    -- Hitbox (1-25)
     HitboxEnabled = false,
     HitboxScale = 6,
     HitboxVisual = true,
 
+    -- ESP & Staff
     ESPEnabled = false,
+    ESPStaffTags = true,
     ESPBoxes = false,
     ESPNames = false,
     ESPHealth = false,
     ESPDistance = false,
     ESPTracers = false,
     ESPHighlight = false,
-    ESPStaffTags = true,
     ESPDrops = false,
     ESPCars = false,
     ESPBoxSpots = false,
@@ -64,6 +94,8 @@ local Flags = {
     StaffWatcher = false,
     AutoHopOnStaff = false,
     StaffAlertDist = 120,
+
+    -- Vehicle & Player
     UnlockCars = false,
     InfStamina = false,
     InfJump = false,
@@ -71,26 +103,49 @@ local Flags = {
     WalkSpeedMod = false,
     WalkSpeed = 48,
     BypassPause = false,
-    ShowExtraMenus = true,
+    ShowKeybindDock = true,
 }
 
 local FlagLabels = {
-    AutoBoxJob = "Auto Box Job", AutoSourPatch = "Auto Sour Patch", AutoPickDrops = "Auto Pick Drops",
-    AutoClean = "Auto Clean", FarReachLoot = "Far Reach Loot", Aimbot = "Aimbot", AimAssist = "Aim Assist",
-    SilentAim = "Silent Aim", ShowFOV = "Show FOV", HighlightTarget = "Highlight Target",
-    DrawSnapline = "Draw Snapline", CombatBanner = "Combat Banner", HitboxEnabled = "Hitbox Expander",
-    ESPEnabled = "Master ESP", ESPBoxes = "2D Boxes", ESPNames = "Name Tags", ESPHealth = "Health Tags",
-    ESPDistance = "Distance Tags", ESPTracers = "Tracers", ESPHighlight = "Highlight",
-    ESPStaffTags = "Staff ESP Tags", StaffWatcher = "Staff Watcher", AutoHopOnStaff = "Auto-Hop on Staff",
-    UnlockCars = "Unlock Cars", InfStamina = "Inf Stamina", InfJump = "Inf Jump", Noclip = "Noclip",
-    WalkSpeedMod = "WalkSpeed 48", BypassPause = "Bypass Pause",
+    AutoBoxJob = "Auto Box Job",
+    AutoSourPatch = "Auto Sour Patch",
+    AutoClean = "Auto Clean",
+    AutoPickDrops = "Auto Pick Drops",
+    FarReachLoot = "Far Reach Loot",
+    Aimbot = "Aimbot",
+    AimAssist = "Aim Assist",
+    SilentAim = "Silent Aim",
+    ShowFOV = "Show FOV",
+    HighlightTarget = "Highlight Target",
+    DrawSnapline = "Draw Snapline",
+    CombatBanner = "Combat Banner",
+    HitboxEnabled = "Hitbox Expander",
+    ESPEnabled = "Master ESP",
+    ESPStaffTags = "Staff ESP Tags",
+    ESPBoxes = "2D Boxes",
+    ESPNames = "Name Tags",
+    ESPHealth = "Health Tags",
+    ESPDistance = "Distance Tags",
+    ESPTracers = "Tracers",
+    ESPHighlight = "Highlight",
+    ESPDrops = "Drops ESP",
+    ESPCars = "Cars ESP",
+    ESPBoxSpots = "Box Spots ESP",
+    StaffWatcher = "Staff Watcher",
+    AutoHopOnStaff = "Auto-Hop on Staff",
+    UnlockCars = "Unlock Cars",
+    InfStamina = "Inf Stamina",
+    InfJump = "Inf Jump",
+    Noclip = "Noclip",
+    WalkSpeedMod = "WalkSpeed 48",
+    BypassPause = "Bypass Pause",
 }
 
 if _G.SouthMemphisHubLoaded then pcall(function() _G.SouthMemphisHubLoaded:Destroy() end); _G.SouthMemphisHubLoaded = nil end
 if _G.SouthMemphisHubCleanup then pcall(function() _G.SouthMemphisHubCleanup() end); _G.SouthMemphisHubCleanup = nil end
 
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "SouthMemphis_ForgeHub_v49"
+ScreenGui.Name = "SouthMemphis_ForgeHub_v50"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.IgnoreGuiInset = true
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -103,10 +158,11 @@ ESPFolder.Name = "SouthMemphis_ESP_Folder"
 pcall(function() ESPFolder.Parent = game:GetService("CoreGui") end)
 if not ESPFolder.Parent then ESPFolder.Parent = PlayerGui end
 
-local activeConnections, drawingObjects, toggleRefreshers, activeStateListeners = {}, {}, {}, {}
+local activeConnections, drawingObjects, toggleRefreshers, sliderRefreshers, activeStateListeners = {}, {}, {}, {}, {}
 local originalHitboxes, originalPromptRanges = {}, {}
 local VisitedServers = { [game.JobId] = true }
 local lastAutoHopTime = 0
+local isMobileTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 local function getActiveFlagsList()
     local list = {}
@@ -123,7 +179,7 @@ local function makeDraggable(frame, handle)
     handle = handle or frame
     local dragging, dragInput, dragStart, startPos = false
     handle.InputBegan:Connect(function(inp)
-        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType.Touch then
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
             dragging = true; dragStart = inp.Position; startPos = frame.Position
             inp.Changed:Connect(function() if inp.UserInputState == Enum.UserInputState.End then dragging = false end end)
         end
@@ -139,104 +195,274 @@ local function makeDraggable(frame, handle)
     end))
 end
 
--- Combat Log / Safezone Banner
+-- Combat Banner
 local CombatBanner = Instance.new("TextLabel")
-CombatBanner.Size = UDim2.new(0, 380, 0, 30); CombatBanner.Position = UDim2.new(0.5, -190, 0, 14)
-CombatBanner.BackgroundColor3 = Color3.fromRGB(24, 10, 14); CombatBanner.BackgroundTransparency = 0.25
+CombatBanner.Size = UDim2.new(0, 390, 0, 32)
+CombatBanner.Position = UDim2.new(0.5, -195, 0, 14)
+CombatBanner.BackgroundColor3 = Color3.fromRGB(24, 10, 14)
+CombatBanner.BackgroundTransparency = 0.2
 CombatBanner.Text = "COMBAT LOGGED !  do not enter safezones while active"
-CombatBanner.TextColor3 = Color3.fromRGB(255, 72, 88); CombatBanner.Font = Enum.Font.GothamBlack; CombatBanner.TextSize = 12
-CombatBanner.Visible = false; CombatBanner.Parent = ScreenGui; Instance.new("UICorner", CombatBanner).CornerRadius = UDim.new(0, 6)
-
--- Floating Keybinds Dock
-local KeybindDock = Instance.new("Frame")
-KeybindDock.Size = UDim2.new(0, 176, 0, 166); KeybindDock.Position = UDim2.new(0, 14, 0.28, 0)
-KeybindDock.BackgroundColor3 = Color3.fromRGB(18, 17, 24); KeybindDock.Active = true; KeybindDock.Parent = ScreenGui
-Instance.new("UICorner", KeybindDock).CornerRadius = UDim.new(0, 8)
-local kbStroke = Instance.new("UIStroke", KeybindDock); kbStroke.Color = Color3.fromRGB(64, 56, 88); kbStroke.Thickness = 1
-local kbHdr = Instance.new("TextLabel"); kbHdr.Size = UDim2.new(1, -12, 0, 26); kbHdr.Position = UDim2.new(0, 10, 0, 2); kbHdr.BackgroundTransparency = 1
-kbHdr.Text = "⌨️ Keybinds"; kbHdr.TextColor3 = Color3.fromRGB(235, 232, 250); kbHdr.Font = Enum.Font.GothamBold; kbHdr.TextSize = 12; kbHdr.TextXAlignment = Enum.TextXAlignment.Left; kbHdr.Parent = KeybindDock
-makeDraggable(KeybindDock, kbHdr)
-local kbBody = Instance.new("TextLabel"); kbBody.Size = UDim2.new(1, -16, 1, -34); kbBody.Position = UDim2.new(0, 8, 0, 30); kbBody.BackgroundTransparency = 1
-kbBody.Text = "Menu Toggle      [Z]\nExtra Menus    [R-Alt]\nSpeed Mod        [G]\nStatus: Ready"; kbBody.TextColor3 = Color3.fromRGB(168, 164, 192); kbBody.Font = Enum.Font.Code; kbBody.TextSize = 10.5; kbBody.TextXAlignment = Enum.TextXAlignment.Left; kbBody.TextYAlignment = Enum.TextYAlignment.Top; kbBody.Parent = KeybindDock
+CombatBanner.TextColor3 = Color3.fromRGB(255, 72, 88)
+CombatBanner.Font = Enum.Font.GothamBlack
+CombatBanner.TextSize = 12
+CombatBanner.Visible = false
+CombatBanner.Parent = ScreenGui
+Instance.new("UICorner", CombatBanner).CornerRadius = UDim.new(0, 6)
 
 -- Re-open Pill
 local ReopenBtn = Instance.new("TextButton")
-ReopenBtn.Size = UDim2.new(0, 176, 0, 36); ReopenBtn.Position = UDim2.new(0, 14, 0.5, -18)
-ReopenBtn.BackgroundColor3 = Color3.fromRGB(18, 17, 24); ReopenBtn.Text = "🦊 Sable UI (0 ON)"; ReopenBtn.TextColor3 = Color3.fromRGB(240, 238, 252)
-ReopenBtn.Font = Enum.Font.GothamBold; ReopenBtn.TextSize = 12; ReopenBtn.Visible = false; ReopenBtn.Parent = ScreenGui
-Instance.new("UICorner", ReopenBtn).CornerRadius = UDim.new(0, 8)
-local reSt = Instance.new("UIStroke", ReopenBtn); reSt.Color = Color3.fromRGB(154, 78, 255); reSt.Thickness = 1.2
+ReopenBtn.Size = UDim2.new(0, 192, 0, 42)
+ReopenBtn.Position = UDim2.new(0, 12, 0.5, -21)
+ReopenBtn.BackgroundColor3 = Color3.fromRGB(18, 16, 24)
+ReopenBtn.Text = "⚡ Express Hub (0 ON)"
+ReopenBtn.TextColor3 = Color3.fromRGB(244, 242, 255)
+ReopenBtn.Font = Enum.Font.GothamBold
+ReopenBtn.TextSize = 13
+ReopenBtn.Visible = false
+ReopenBtn.Parent = ScreenGui
+Instance.new("UICorner", ReopenBtn).CornerRadius = UDim.new(0, 10)
+local reSt = Instance.new("UIStroke", ReopenBtn); reSt.Color = Color3.fromRGB(154, 78, 255); reSt.Thickness = 1.4
 makeDraggable(ReopenBtn)
 
--- Main Sable-Style Hub Window
+-- Main Express Hub V9.4 Root
 local Root = Instance.new("Frame")
-Root.Size = UDim2.new(0.82, 0, 0.78, 0); Root.Position = UDim2.new(0.54, 0, 0.5, 0); Root.AnchorPoint = Vector2.new(0.5, 0.5)
-Root.BackgroundColor3 = Color3.fromRGB(17, 16, 23); Root.BorderSizePixel = 0; Root.ClipsDescendants = true; Root.Active = true; Root.Parent = ScreenGui
+Root.Name = "ExpressHubRoot"
+Root.Size = UDim2.new(0, 860, 0, 520)
+Root.Position = UDim2.new(0.5, 0, 0.5, 0)
+Root.AnchorPoint = Vector2.new(0.5, 0.5)
+Root.BackgroundColor3 = Color3.fromRGB(15, 14, 20)
+Root.BorderSizePixel = 0
+Root.ClipsDescendants = true
+Root.Active = true
+Root.Parent = ScreenGui
 Instance.new("UICorner", Root).CornerRadius = UDim.new(0, 10)
-local rCon = Instance.new("UISizeConstraint", Root); rCon.MinSize = Vector2.new(420, 300); rCon.MaxSize = Vector2.new(880, 540)
-local rSt = Instance.new("UIStroke", Root); rSt.Color = Color3.fromRGB(62, 54, 86); rSt.Thickness = 1.2
+local rootStroke = Instance.new("UIStroke", Root); rootStroke.Color = Color3.fromRGB(58, 48, 82); rootStroke.Thickness = 1.3
 
-local Header = Instance.new("Frame"); Header.Size = UDim2.new(1, 0, 0, 44); Header.BackgroundColor3 = Color3.fromRGB(22, 20, 30); Header.BorderSizePixel = 0; Header.Parent = Root
+local RootScale = Instance.new("UIScale", Root)
+local function updateViewportScale()
+    local vp = Camera and Camera.ViewportSize or Vector2.new(1280, 720)
+    local sx = (vp.X * 0.96) / 860
+    local sy = (vp.Y * 0.92) / 520
+    RootScale.Scale = math.clamp(math.min(sx, sy), 0.52, 1.15)
+end
+updateViewportScale()
+if Camera then table.insert(activeConnections, Camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateViewportScale)) end
+
+-- Top Header
+local Header = Instance.new("Frame")
+Header.Size = UDim2.new(1, 0, 0, 44)
+Header.BackgroundColor3 = Color3.fromRGB(20, 18, 28)
+Header.BorderSizePixel = 0
+Header.Parent = Root
 makeDraggable(Root, Header)
 
-local BrandLbl = Instance.new("TextLabel"); BrandLbl.Size = UDim2.new(0, 170, 1, 0); BrandLbl.Position = UDim2.new(0, 12, 0, 0); BrandLbl.BackgroundTransparency = 1
-BrandLbl.Text = "🦊 Sable | v4.9"; BrandLbl.TextColor3 = Color3.fromRGB(245, 243, 255); BrandLbl.Font = Enum.Font.GothamBlack; BrandLbl.TextSize = 13; BrandLbl.TextXAlignment = Enum.TextXAlignment.Left; BrandLbl.Parent = Header
+local DrawerToggleBtn = Instance.new("TextButton")
+DrawerToggleBtn.Size = UDim2.new(0, 34, 0, 28)
+DrawerToggleBtn.Position = UDim2.new(0, 8, 0.5, -14)
+DrawerToggleBtn.BackgroundColor3 = Color3.fromRGB(34, 28, 52)
+DrawerToggleBtn.Text = "☰"
+DrawerToggleBtn.TextColor3 = Color3.fromRGB(220, 190, 255)
+DrawerToggleBtn.Font = Enum.Font.GothamBold
+DrawerToggleBtn.TextSize = 14
+DrawerToggleBtn.Parent = Header
+Instance.new("UICorner", DrawerToggleBtn).CornerRadius = UDim.new(0, 6)
 
-local TabBar = Instance.new("Frame"); TabBar.Size = UDim2.new(1, -285, 0, 30); TabBar.Position = UDim2.new(0, 178, 0.5, -15); TabBar.BackgroundTransparency = 1; TabBar.Parent = Header
-local tbLay = Instance.new("UIListLayout", TabBar); tbLay.FillDirection = Enum.FillDirection.Horizontal; tbLay.Padding = UDim.new(0, 6)
+local TitleLbl = Instance.new("TextLabel")
+TitleLbl.Size = UDim2.new(0.55, 0, 1, 0)
+TitleLbl.Position = UDim2.new(0, 48, 0, 0)
+TitleLbl.BackgroundTransparency = 1
+TitleLbl.Text = "⚡ Express Hub 》V9.4 | South Memphis | v5.0"
+TitleLbl.TextColor3 = Color3.fromRGB(244, 242, 255)
+TitleLbl.Font = Enum.Font.GothamBold
+TitleLbl.TextSize = 13
+TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+TitleLbl.TextTruncate = Enum.TextTruncate.AtEnd
+TitleLbl.Parent = Header
 
-local ActiveBadge = Instance.new("TextLabel"); ActiveBadge.Size = UDim2.new(0, 126, 0, 24); ActiveBadge.Position = UDim2.new(1, -192, 0.5, -12)
-ActiveBadge.BackgroundColor3 = Color3.fromRGB(36, 26, 56); ActiveBadge.Text = "ON: None"; ActiveBadge.TextColor3 = Color3.fromRGB(206, 166, 255); ActiveBadge.Font = Enum.Font.GothamBold; ActiveBadge.TextSize = 10.5; ActiveBadge.TextTruncate = Enum.TextTruncate.AtEnd; ActiveBadge.Parent = Header
+local ActiveBadge = Instance.new("TextLabel")
+ActiveBadge.Size = UDim2.new(0, 148, 0, 26)
+ActiveBadge.Position = UDim2.new(1, -226, 0.5, -13)
+ActiveBadge.BackgroundColor3 = Color3.fromRGB(36, 26, 56)
+ActiveBadge.Text = "ON: None"
+ActiveBadge.TextColor3 = Color3.fromRGB(206, 166, 255)
+ActiveBadge.Font = Enum.Font.GothamBold
+ActiveBadge.TextSize = 11
+ActiveBadge.TextTruncate = Enum.TextTruncate.AtEnd
+ActiveBadge.Parent = Header
 Instance.new("UICorner", ActiveBadge).CornerRadius = UDim.new(0, 6)
 
-local MinBtn = Instance.new("TextButton"); MinBtn.Size = UDim2.new(0, 28, 0, 24); MinBtn.Position = UDim2.new(1, -62, 0.5, -12); MinBtn.BackgroundColor3 = Color3.fromRGB(32, 30, 44); MinBtn.Text = "—"; MinBtn.TextColor3 = Color3.fromRGB(230, 228, 245); MinBtn.Font = Enum.Font.GothamBold; MinBtn.TextSize = 13; MinBtn.Parent = Header; Instance.new("UICorner", MinBtn).CornerRadius = UDim.new(0, 6)
-local CloseBtn = Instance.new("TextButton"); CloseBtn.Size = UDim2.new(0, 28, 0, 24); CloseBtn.Position = UDim2.new(1, -32, 0.5, -12); CloseBtn.BackgroundColor3 = Color3.fromRGB(84, 24, 34); CloseBtn.Text = "✕"; CloseBtn.TextColor3 = Color3.fromRGB(255, 150, 160); CloseBtn.Font = Enum.Font.GothamBold; CloseBtn.TextSize = 12; CloseBtn.Parent = Header; Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
+local MinBtn = Instance.new("TextButton")
+MinBtn.Size = UDim2.new(0, 32, 0, 28)
+MinBtn.Position = UDim2.new(1, -72, 0.5, -14)
+MinBtn.BackgroundColor3 = Color3.fromRGB(30, 28, 42)
+MinBtn.Text = "—"
+MinBtn.TextColor3 = Color3.fromRGB(230, 228, 245)
+MinBtn.Font = Enum.Font.GothamBold
+MinBtn.TextSize = 14
+MinBtn.Parent = Header
+Instance.new("UICorner", MinBtn).CornerRadius = UDim.new(0, 6)
 
-local Body = Instance.new("Frame"); Body.Size = UDim2.new(1, -16, 1, -92); Body.Position = UDim2.new(0, 8, 0, 50); Body.BackgroundTransparency = 1; Body.Parent = Root
-local BottomBar = Instance.new("Frame"); BottomBar.Size = UDim2.new(1, -16, 0, 32); BottomBar.Position = UDim2.new(0, 8, 1, -38); BottomBar.BackgroundColor3 = Color3.fromRGB(22, 20, 30); BottomBar.Parent = Root; Instance.new("UICorner", BottomBar).CornerRadius = UDim.new(0, 7)
-local bbLay = Instance.new("UIListLayout", BottomBar); bbLay.FillDirection = Enum.FillDirection.Horizontal; bbLay.Padding = UDim.new(0, 6)
-local bbPad = Instance.new("UIPadding", BottomBar); bbPad.PaddingLeft = UDim.new(0, 6); bbPad.PaddingTop = UDim.new(0, 4)
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 32, 0, 28)
+CloseBtn.Position = UDim2.new(1, -36, 0.5, -14)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(88, 24, 34)
+CloseBtn.Text = "✕"
+CloseBtn.TextColor3 = Color3.fromRGB(255, 150, 160)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 13
+CloseBtn.Parent = Header
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
 
-local Pages, TabButtons = {}, {}
-local function selectTab(name)
-    for n, p in pairs(Pages) do
-        local on = (n == name); p.Visible = on
-        local b = TabButtons[n]; if b then b.BackgroundColor3 = on and Color3.fromRGB(98, 56, 182) or Color3.fromRGB(29, 27, 40); b.TextColor3 = on and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(165, 160, 188) end
+-- Left Sidebar (Express Hub V9.4 icon tabs + footer profile)
+local SIDEBAR_W = 186
+local Sidebar = Instance.new("Frame")
+Sidebar.Size = UDim2.new(0, SIDEBAR_W, 1, -44)
+Sidebar.Position = UDim2.new(0, 0, 0, 44)
+Sidebar.BackgroundColor3 = Color3.fromRGB(17, 16, 23)
+Sidebar.BorderSizePixel = 0
+Sidebar.Parent = Root
+
+local NavScroll = Instance.new("ScrollingFrame")
+NavScroll.Size = UDim2.new(1, 0, 1, -66)
+NavScroll.BackgroundTransparency = 1
+NavScroll.ScrollBarThickness = 3
+NavScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+NavScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+NavScroll.Parent = Sidebar
+local navPad = Instance.new("UIPadding", NavScroll)
+navPad.PaddingTop = UDim.new(0, 8); navPad.PaddingLeft = UDim.new(0, 8); navPad.PaddingRight = UDim.new(0, 8)
+local navLayout = Instance.new("UIListLayout", NavScroll)
+navLayout.Padding = UDim.new(0, 5)
+
+local Footer = Instance.new("Frame")
+Footer.Size = UDim2.new(1, -12, 0, 56)
+Footer.Position = UDim2.new(0, 6, 1, -62)
+Footer.BackgroundColor3 = Color3.fromRGB(23, 21, 32)
+Footer.Parent = Sidebar
+Instance.new("UICorner", Footer).CornerRadius = UDim.new(0, 8)
+
+local FootAvatar = Instance.new("ImageLabel")
+FootAvatar.Size = UDim2.new(0, 40, 0, 40)
+FootAvatar.Position = UDim2.new(0, 8, 0.5, -20)
+FootAvatar.BackgroundColor3 = Color3.fromRGB(36, 32, 50)
+FootAvatar.Parent = Footer
+Instance.new("UICorner", FootAvatar).CornerRadius = UDim.new(1, 0)
+
+local FootName = Instance.new("TextLabel")
+FootName.Size = UDim2.new(1, -56, 0, 18)
+FootName.Position = UDim2.new(0, 54, 0, 8)
+FootName.BackgroundTransparency = 1
+FootName.Text = LocalPlayer.Name
+FootName.TextColor3 = Color3.fromRGB(240, 238, 252)
+FootName.Font = Enum.Font.GothamBold
+FootName.TextSize = 11.5
+FootName.TextXAlignment = Enum.TextXAlignment.Left
+FootName.TextTruncate = Enum.TextTruncate.AtEnd
+FootName.Parent = Footer
+
+local FootGame = Instance.new("TextLabel")
+FootGame.Size = UDim2.new(1, -56, 0, 16)
+FootGame.Position = UDim2.new(0, 54, 0, 28)
+FootGame.BackgroundTransparency = 1
+FootGame.Text = "South Memphis"
+FootGame.TextColor3 = Color3.fromRGB(154, 148, 178)
+FootGame.Font = Enum.Font.GothamMedium
+FootGame.TextSize = 10.5
+FootGame.TextXAlignment = Enum.TextXAlignment.Left
+FootGame.TextTruncate = Enum.TextTruncate.AtEnd
+FootGame.Parent = Footer
+
+task.spawn(function()
+    local ok, img = pcall(function() return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150) end)
+    if ok and img then FootAvatar.Image = img end
+    local okInfo, info = pcall(function() return MarketplaceService:GetProductInfoAsync(game.PlaceId) end)
+    if okInfo and info and info.Name then FootGame.Text = info.Name end
+end)
+
+-- Right Content Area
+local ContentArea = Instance.new("Frame")
+ContentArea.Size = UDim2.new(1, -SIDEBAR_W, 1, -44)
+ContentArea.Position = UDim2.new(0, SIDEBAR_W, 0, 44)
+ContentArea.BackgroundTransparency = 1
+ContentArea.Parent = Root
+
+local drawerOpen = true
+local function setDrawer(open)
+    drawerOpen = open
+    Sidebar.Visible = open
+    ContentArea.Size = open and UDim2.new(1, -SIDEBAR_W, 1, -44) or UDim2.new(1, 0, 1, -44)
+    ContentArea.Position = open and UDim2.new(0, SIDEBAR_W, 0, 44) or UDim2.new(0, 0, 0, 44)
+end
+if isMobileTouch then setDrawer(false) end
+DrawerToggleBtn.MouseButton1Click:Connect(function() setDrawer(not drawerOpen) end)
+
+-- Sub-Tab Bar (General / Trolling / Vehicle / Visuals / Bank)
+local SubTabBar = Instance.new("Frame")
+SubTabBar.Size = UDim2.new(1, -16, 0, 32)
+SubTabBar.Position = UDim2.new(0, 8, 0, 6)
+SubTabBar.BackgroundColor3 = Color3.fromRGB(21, 20, 29)
+SubTabBar.Parent = ContentArea
+Instance.new("UICorner", SubTabBar).CornerRadius = UDim.new(0, 7)
+local subLay = Instance.new("UIListLayout", SubTabBar); subLay.FillDirection = Enum.FillDirection.Horizontal; subLay.Padding = UDim.new(0, 5)
+local subPad = Instance.new("UIPadding", SubTabBar); subPad.PaddingLeft = UDim.new(0, 6); subPad.PaddingTop = UDim.new(0, 4)
+
+local SubButtons = {}
+local ActiveSubTab = "General"
+local function refreshSubTabVisibility()
+    for name, btn in pairs(SubButtons) do
+        local on = (name == ActiveSubTab)
+        btn.BackgroundColor3 = on and Color3.fromRGB(98, 56, 182) or Color3.fromRGB(28, 26, 39)
+        btn.TextColor3 = on and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(156, 152, 178)
     end
+end
+for _, subName in ipairs({ "General", "Trolling", "Vehicle", "Visuals", "Bank" }) do
+    local b = Instance.new("TextButton"); b.Size = UDim2.new(0, 82, 0, 24); b.Text = subName; b.Font = Enum.Font.GothamBold; b.TextSize = 11.5; b.BorderSizePixel = 0; b.Parent = SubTabBar; Instance.new("UICorner", b).CornerRadius = UDim.new(0, 5)
+    SubButtons[subName] = b
+    b.MouseButton1Click:Connect(function() ActiveSubTab = subName; refreshSubTabVisibility(); ActiveBadge.Text = "Sub: " .. subName end)
+end
+refreshSubTabVisibility()
+
+local Pages, NavButtons = {}, {}
+local function selectNav(name)
+    for n, page in pairs(Pages) do
+        local on = (n == name); page.Visible = on
+        local btn = NavButtons[n]; btn.BackgroundColor3 = on and Color3.fromRGB(54, 34, 92) or Color3.fromRGB(17, 16, 23); btn.TextColor3 = on and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(160, 156, 180)
+    end
+    if isMobileTouch then setDrawer(false) end
 end
 
 local function createTab(name, icon)
-    local b = Instance.new("TextButton"); b.Size = UDim2.new(0, 86, 1, 0); b.Text = icon .. " " .. name; b.Font = Enum.Font.GothamBold; b.TextSize = 11; b.BorderSizePixel = 0; b.Parent = TabBar; Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-    TabButtons[name] = b
-    local page = Instance.new("Frame"); page.Size = UDim2.new(1, 0, 1, 0); page.BackgroundTransparency = 1; page.Visible = false; page.Parent = Body
-    local left = Instance.new("ScrollingFrame"); left.Size = UDim2.new(0.5, -5, 1, 0); left.BackgroundTransparency = 1; left.ScrollBarThickness = 3; left.CanvasSize = UDim2.new(0, 0, 0, 0); left.AutomaticCanvasSize = Enum.AutomaticSize.Y; left.Parent = page; Instance.new("UIListLayout", left).Padding = UDim.new(0, 8)
-    local right = Instance.new("ScrollingFrame"); right.Size = UDim2.new(0.5, -5, 1, 0); right.Position = UDim2.new(0.5, 5, 0, 0); right.BackgroundTransparency = 1; right.ScrollBarThickness = 3; right.CanvasSize = UDim2.new(0, 0, 0, 0); right.AutomaticCanvasSize = Enum.AutomaticSize.Y; right.Parent = page; Instance.new("UIListLayout", right).Padding = UDim.new(0, 8)
-    Pages[name] = page
-    b.MouseButton1Click:Connect(function() selectTab(name) end)
+    local btn = Instance.new("TextButton"); btn.Size = UDim2.new(1, 0, 0, 38); btn.BackgroundColor3 = Color3.fromRGB(17, 16, 23); btn.Text = "  " .. icon .. "  " .. name; btn.TextColor3 = Color3.fromRGB(160, 156, 180); btn.Font = Enum.Font.GothamMedium; btn.TextSize = 13; btn.TextXAlignment = Enum.TextXAlignment.Left; btn.BorderSizePixel = 0; btn.Parent = NavScroll; Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 7)
+    local page = Instance.new("Frame"); page.Size = UDim2.new(1, -16, 1, -46); page.Position = UDim2.new(0, 8, 0, 42); page.BackgroundTransparency = 1; page.Visible = false; page.Parent = ContentArea
+    local left = Instance.new("ScrollingFrame"); left.Size = UDim2.new(0.5, -6, 1, 0); left.BackgroundTransparency = 1; left.ScrollBarThickness = 4; left.CanvasSize = UDim2.new(0, 0, 0, 0); left.AutomaticCanvasSize = Enum.AutomaticSize.Y; left.Parent = page; Instance.new("UIListLayout", left).Padding = UDim.new(0, 10)
+    local right = Instance.new("ScrollingFrame"); right.Size = UDim2.new(0.5, -6, 1, 0); right.Position = UDim2.new(0.5, 6, 0, 0); right.BackgroundTransparency = 1; right.ScrollBarThickness = 4; right.CanvasSize = UDim2.new(0, 0, 0, 0); right.AutomaticCanvasSize = Enum.AutomaticSize.Y; right.Parent = page; Instance.new("UIListLayout", right).Padding = UDim.new(0, 10)
+    Pages[name] = page; NavButtons[name] = btn
+    btn.MouseButton1Click:Connect(function() selectNav(name) end)
     return left, right
 end
 
+-- Builders (mobile-friendly touch targets)
 local function addCard(parent, title, subtitle)
-    local card = Instance.new("Frame"); card.Size = UDim2.new(1, 0, 0, 36); card.BackgroundColor3 = Color3.fromRGB(24, 22, 33); card.AutomaticSize = Enum.AutomaticSize.Y; card.Parent = parent; Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
+    local card = Instance.new("Frame"); card.Size = UDim2.new(1, 0, 0, 42); card.BackgroundColor3 = Color3.fromRGB(23, 21, 32); card.AutomaticSize = Enum.AutomaticSize.Y; card.Parent = parent; Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
     local st = Instance.new("UIStroke", card); st.Color = Color3.fromRGB(48, 44, 68); st.Thickness = 1
-    local pad = Instance.new("UIPadding", card); pad.PaddingTop = UDim.new(0, 8); pad.PaddingBottom = UDim.new(0, 8); pad.PaddingLeft = UDim.new(0, 10); pad.PaddingRight = UDim.new(0, 10)
-    local lay = Instance.new("UIListLayout", card); lay.Padding = UDim.new(0, 5)
-    local hdr = Instance.new("TextLabel"); hdr.Size = UDim2.new(1, 0, 0, 18); hdr.BackgroundTransparency = 1; hdr.Text = title; hdr.TextColor3 = Color3.fromRGB(246, 244, 255); hdr.Font = Enum.Font.GothamBold; hdr.TextSize = 12; hdr.TextXAlignment = Enum.TextXAlignment.Left; hdr.Parent = card
+    local pad = Instance.new("UIPadding", card); pad.PaddingTop = UDim.new(0, 10); pad.PaddingBottom = UDim.new(0, 10); pad.PaddingLeft = UDim.new(0, 11); pad.PaddingRight = UDim.new(0, 11)
+    local lay = Instance.new("UIListLayout", card); lay.Padding = UDim.new(0, 7)
+    local hdr = Instance.new("TextLabel"); hdr.Size = UDim2.new(1, 0, 0, 20); hdr.BackgroundTransparency = 1; hdr.Text = title; hdr.TextColor3 = Color3.fromRGB(246, 244, 255); hdr.Font = Enum.Font.GothamBold; hdr.TextSize = 13; hdr.TextXAlignment = Enum.TextXAlignment.Left; hdr.Parent = card
     if subtitle and subtitle ~= "" then
-        local sub = Instance.new("TextLabel"); sub.Size = UDim2.new(1, 0, 0, 14); sub.BackgroundTransparency = 1; sub.Text = subtitle; sub.TextColor3 = Color3.fromRGB(154, 150, 178); sub.Font = Enum.Font.GothamMedium; sub.TextSize = 10.5; sub.TextWrapped = true; sub.AutomaticSize = Enum.AutomaticSize.Y; sub.TextXAlignment = Enum.TextXAlignment.Left; sub.Parent = card
+        local sub = Instance.new("TextLabel"); sub.Size = UDim2.new(1, 0, 0, 16); sub.BackgroundTransparency = 1; sub.Text = subtitle; sub.TextColor3 = Color3.fromRGB(154, 150, 178); sub.Font = Enum.Font.GothamMedium; sub.TextSize = 11; sub.TextWrapped = true; sub.AutomaticSize = Enum.AutomaticSize.Y; sub.TextXAlignment = Enum.TextXAlignment.Left; sub.Parent = card
     end
     return card
 end
 
 local function addToggle(card, text, flagKey, cb)
-    local row = Instance.new("Frame"); row.Size = UDim2.new(1, 0, 0, 26); row.BackgroundTransparency = 1; row.Parent = card
-    local lbl = Instance.new("TextLabel"); lbl.Size = UDim2.new(1, -52, 1, 0); lbl.BackgroundTransparency = 1; lbl.Text = text; lbl.TextColor3 = Color3.fromRGB(224, 222, 240); lbl.Font = Enum.Font.GothamMedium; lbl.TextSize = 11.5; lbl.TextXAlignment = Enum.TextXAlignment.Left; lbl.TextTruncate = Enum.TextTruncate.AtEnd; lbl.Parent = row
-    local pill = Instance.new("TextButton"); pill.Size = UDim2.new(0, 42, 0, 20); pill.Position = UDim2.new(1, -42, 0.5, -10); pill.BackgroundColor3 = Color3.fromRGB(58, 55, 74); pill.Text = ""; pill.AutoButtonColor = false; pill.Parent = row; Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
-    local knob = Instance.new("Frame"); knob.Size = UDim2.new(0, 14, 0, 14); knob.Position = UDim2.new(0, 3, 0.5, -7); knob.BackgroundColor3 = Color3.fromRGB(250, 250, 255); knob.Parent = pill; Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
+    local row = Instance.new("Frame"); row.Size = UDim2.new(1, 0, 0, 34); row.BackgroundTransparency = 1; row.Parent = card
+    local lbl = Instance.new("TextLabel"); lbl.Size = UDim2.new(1, -64, 1, 0); lbl.BackgroundTransparency = 1; lbl.Text = text; lbl.TextColor3 = Color3.fromRGB(228, 226, 244); lbl.Font = Enum.Font.GothamMedium; lbl.TextSize = 12; lbl.TextXAlignment = Enum.TextXAlignment.Left; lbl.TextTruncate = Enum.TextTruncate.AtEnd; lbl.Parent = row
+    local pill = Instance.new("TextButton"); pill.Size = UDim2.new(0, 52, 0, 28); pill.Position = UDim2.new(1, -52, 0.5, -14); pill.BackgroundColor3 = Color3.fromRGB(58, 55, 74); pill.Text = ""; pill.AutoButtonColor = false; pill.Parent = row; Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
+    local knob = Instance.new("Frame"); knob.Size = UDim2.new(0, 20, 0, 20); knob.Position = UDim2.new(0, 4, 0.5, -10); knob.BackgroundColor3 = Color3.fromRGB(250, 250, 255); knob.Parent = pill; Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
     local function sync()
         local on = Flags[flagKey] == true
         pill.BackgroundColor3 = on and Color3.fromRGB(154, 78, 255) or Color3.fromRGB(58, 55, 74)
-        knob.Position = on and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
+        knob.Position = on and UDim2.new(1, -24, 0.5, -10) or UDim2.new(0, 4, 0.5, -10)
     end
     sync(); table.insert(toggleRefreshers, sync)
     pill.MouseButton1Click:Connect(function() Flags[flagKey] = not Flags[flagKey]; sync(); notifyActiveStateChanged(); if cb then cb(Flags[flagKey]) end end)
@@ -244,23 +470,29 @@ local function addToggle(card, text, flagKey, cb)
 end
 
 local function addButton(parent, text, cb)
-    local b = Instance.new("TextButton"); b.Size = UDim2.new(1, 0, 0, 29); b.BackgroundColor3 = Color3.fromRGB(34, 31, 48); b.Text = text; b.TextColor3 = Color3.fromRGB(242, 240, 255); b.Font = Enum.Font.GothamMedium; b.TextSize = 11.5; b.TextTruncate = Enum.TextTruncate.AtEnd; b.Parent = parent; Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+    local b = Instance.new("TextButton"); b.Size = UDim2.new(1, 0, 0, 36); b.BackgroundColor3 = Color3.fromRGB(34, 31, 48); b.Text = text; b.TextColor3 = Color3.fromRGB(244, 242, 255); b.Font = Enum.Font.GothamMedium; b.TextSize = 12; b.TextTruncate = Enum.TextTruncate.AtEnd; b.Parent = parent; Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
     local st = Instance.new("UIStroke", b); st.Color = Color3.fromRGB(68, 60, 96); st.Thickness = 1
     b.MouseButton1Click:Connect(cb)
     return b
 end
 
 local function addSlider(card, labelText, minVal, maxVal, flagKey, onChange)
-    local wrap = Instance.new("Frame"); wrap.Size = UDim2.new(1, 0, 0, 34); wrap.BackgroundTransparency = 1; wrap.Parent = card
-    local top = Instance.new("TextLabel"); top.Size = UDim2.new(1, 0, 0, 15); top.BackgroundTransparency = 1; top.Text = string.format("%s: %s", labelText, tostring(Flags[flagKey])); top.TextColor3 = Color3.fromRGB(224, 222, 242); top.Font = Enum.Font.GothamBold; top.TextSize = 11; top.TextXAlignment = Enum.TextXAlignment.Left; top.Parent = wrap
-    local bar = Instance.new("TextButton"); bar.Size = UDim2.new(1, 0, 0, 14); bar.Position = UDim2.new(0, 0, 0, 18); bar.BackgroundColor3 = Color3.fromRGB(38, 35, 52); bar.Text = ""; bar.AutoButtonColor = false; bar.Parent = wrap; Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
+    local wrap = Instance.new("Frame"); wrap.Size = UDim2.new(1, 0, 0, 42); wrap.BackgroundTransparency = 1; wrap.Parent = card
+    local top = Instance.new("TextLabel"); top.Size = UDim2.new(1, 0, 0, 17); top.BackgroundTransparency = 1; top.Text = string.format("%s: %s", labelText, tostring(Flags[flagKey])); top.TextColor3 = Color3.fromRGB(228, 226, 244); top.Font = Enum.Font.GothamBold; top.TextSize = 11.5; top.TextXAlignment = Enum.TextXAlignment.Left; top.Parent = wrap
+    local bar = Instance.new("TextButton"); bar.Size = UDim2.new(1, 0, 0, 22); bar.Position = UDim2.new(0, 0, 0, 20); bar.BackgroundColor3 = Color3.fromRGB(38, 35, 52); bar.Text = ""; bar.AutoButtonColor = false; bar.Parent = wrap; Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
     local fill = Instance.new("Frame"); fill.Size = UDim2.new(math.clamp((Flags[flagKey] - minVal) / (maxVal - minVal), 0, 1), 0, 1, 0); fill.BackgroundColor3 = Color3.fromRGB(154, 78, 255); fill.BorderSizePixel = 0; fill.Parent = bar; Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+    local function syncSlider()
+        local val = math.clamp(Flags[flagKey], minVal, maxVal)
+        top.Text = string.format("%s: %s", labelText, tostring(val))
+        fill.Size = UDim2.new((val - minVal) / (maxVal - minVal), 0, 1, 0)
+    end
+    table.insert(sliderRefreshers, syncSlider)
     local dragging = false
     local function applyX(x)
         local rel = math.clamp((x - bar.AbsolutePosition.X) / math.max(1, bar.AbsoluteSize.X), 0, 1)
-        local val = math.clamp(math.floor(minVal + rel * (maxVal - minVal) + 0.5), minVal, maxVal)
-        Flags[flagKey] = val; top.Text = string.format("%s: %s", labelText, tostring(val)); fill.Size = UDim2.new((val - minVal) / (maxVal - minVal), 0, 1, 0)
-        if onChange then onChange(val) end
+        Flags[flagKey] = math.clamp(math.floor(minVal + rel * (maxVal - minVal) + 0.5), minVal, maxVal)
+        syncSlider()
+        if onChange then onChange(Flags[flagKey]) end
     end
     bar.InputBegan:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType.Touch then dragging = true; applyX(inp.Position.X) end end)
     table.insert(activeConnections, UserInputService.InputChanged:Connect(function(inp) if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType.Touch) then applyX(inp.Position.X) end end))
@@ -268,7 +500,7 @@ local function addSlider(card, labelText, minVal, maxVal, flagKey, onChange)
     return top, fill
 end
 
--- Helpers
+-- World / Gameplay Helpers
 local function getInstancePos(inst)
     if not inst then return nil end
     if inst:IsA("BasePart") then return inst.Position end
@@ -336,8 +568,7 @@ local function hopPublicServer()
     if os.clock() - lastAutoHopTime < 8 then return end
     lastAutoHopTime = os.clock()
     ActiveBadge.Text = "Searching..."
-    local servers = fetchPublicServers(4)
-    for _, srv in ipairs(servers) do
+    for _, srv in ipairs(fetchPublicServers(4)) do
         if not VisitedServers[srv.id] and srv.playing < srv.maxPlayers then
             VisitedServers[srv.id] = true
             TeleportService:TeleportToPlaceInstance(game.PlaceId, srv.id, LocalPlayer)
@@ -393,61 +624,52 @@ local function claimLootItem(e)
     elseif t:IsA("ClickDetector") and fireclickdetector then pcall(function() fireclickdetector(t) end) end
 end
 
--- Tabs
+-- Tabs (Express Hub V9.4 with icons)
 local mainL, mainR     = createTab("Main", "🏠")
+local playersL, playersR = createTab("Players", "👥")
 local combatL, combatR = createTab("Combat", "⚔️")
-local visL, visR     = createTab("Visuals", "👁️")
-local vehL, vehR     = createTab("Vehicle", "🚗")
-local setL, setR     = createTab("Settings", "⚙️")
-selectTab("Main")
+local miscL, miscR     = createTab("Misc", "🧩")
+local storeL, storeR   = createTab("Store", "🛒")
+local otherL, otherR   = createTab("Other", "🗂️")
+local setL, setR       = createTab("Settings", "⚙️")
+selectNav("Main")
 
-for _, q in ipairs({
-    { label = "Local Player", tab = "Settings" }, { label = "Teleport", tab = "Main" },
-    { label = "Player", tab = "Visuals" }, { label = "Autofarm", tab = "Main" },
-}) do
-    local qb = Instance.new("TextButton"); qb.Size = UDim2.new(0, 92, 1, 0); qb.BackgroundColor3 = Color3.fromRGB(32, 30, 46); qb.Text = q.label; qb.TextColor3 = Color3.fromRGB(220, 218, 240); qb.Font = Enum.Font.GothamBold; qb.TextSize = 10.5; qb.Parent = BottomBar; Instance.new("UICorner", qb).CornerRadius = UDim.new(0, 5)
-    qb.MouseButton1Click:Connect(function() selectTab(q.tab) end)
+-- MAIN: Mode Profiles + Autofarm/Far-Reach + Teleports + Servers
+local modeCard = addCard(mainL, "Mode Profiles (Legit / Rage / Brilliance)", "Applies shared pacing, loot reach, FOV, and hitbox defaults.")
+local modeOrder = { "Legit", "Rage", "Brilliance" }
+local modeBtn = addButton(modeCard, "Profile: Legit", function() end)
+local function applyModeProfile(name)
+    local prof = ModeProfiles[name] or ModeProfiles.Legit
+    Flags.JobMode = name; Flags.AimMode = name
+    Flags.LootReach = prof.lootReach
+    Flags.AimFOV = math.clamp(prof.aimFov, 30, 600)
+    Flags.HitboxScale = math.clamp(prof.hitboxScale, 1, 25)
+    modeBtn.Text = "Profile: " .. name
+    for _, fn in ipairs(sliderRefreshers) do pcall(fn) end
+    if Flags.FarReachLoot then applyFarReachPrompts() end
+    ActiveBadge.Text = "Mode: " .. name
 end
-
--- MAIN: Server List & Manual JobId Picker + Teleports + Far Reach
-local srvCard = addCard(mainL, "Server List & Manual JobId", "Check open slots before hopping or paste a JobId.")
-local jobBox = Instance.new("TextBox"); jobBox.Size = UDim2.new(1, 0, 0, 28); jobBox.BackgroundColor3 = Color3.fromRGB(16, 15, 22); jobBox.PlaceholderText = "Paste JobId to join..."; jobBox.Text = ""; jobBox.TextColor3 = Color3.fromRGB(240, 238, 255); jobBox.Font = Enum.Font.Code; jobBox.TextSize = 10.5; jobBox.Parent = srvCard; Instance.new("UICorner", jobBox).CornerRadius = UDim.new(0, 6)
-addButton(srvCard, "⚡ Join Manual JobId", function()
-    local id = jobBox.Text:gsub("%s+", "")
-    if id == "" then ActiveBadge.Text = "Paste a JobId"; return end
-    VisitedServers[id] = true
-    pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, id, LocalPlayer) end)
+modeBtn.MouseButton1Click:Connect(function()
+    local i = table.find(modeOrder, Flags.JobMode) or 1
+    applyModeProfile(modeOrder[(i % #modeOrder) + 1])
 end)
-addButton(srvCard, "🌐 Hop to New Server", hopPublicServer)
-local srvScroll = Instance.new("ScrollingFrame"); srvScroll.Size = UDim2.new(1, 0, 0, 118); srvScroll.BackgroundTransparency = 1; srvScroll.ScrollBarThickness = 3; srvScroll.CanvasSize = UDim2.new(0, 0, 0, 0); srvScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y; srvScroll.Parent = srvCard; Instance.new("UIListLayout", srvScroll).Padding = UDim.new(0, 4)
-local function refreshServerList()
-    for _, ch in ipairs(srvScroll:GetChildren()) do if ch:IsA("TextButton") then ch:Destroy() end end
-    local list = fetchPublicServers(2)
-    for i = 1, math.min(#list, 20) do
-        local s = list[i]
-        local b = addButton(srvScroll, string.format("[%d/%d] %s (%dms)", s.playing, s.maxPlayers, s.id:sub(1, 10), s.ping), function()
-            VisitedServers[s.id] = true
-            pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, s.id, LocalPlayer) end)
-        end)
-        b.TextXAlignment = Enum.TextXAlignment.Left
-    end
-end
-addButton(srvCard, "🔄 Refresh Server List", refreshServerList)
 
-local shopCard = addCard(mainL, "Weapon Purchasing", "Fires shop remotes if exposed.")
-local wepBox = Instance.new("TextBox"); wepBox.Size = UDim2.new(1, 0, 0, 28); wepBox.BackgroundColor3 = Color3.fromRGB(16, 15, 22); wepBox.PlaceholderText = "Weapon name (e.g. TP9 Elite)"; wepBox.Text = "TP9 Elite"; wepBox.TextColor3 = Color3.fromRGB(240, 238, 255); wepBox.Font = Enum.Font.GothamMedium; wepBox.TextSize = 11; wepBox.Parent = shopCard; Instance.new("UICorner", wepBox).CornerRadius = UDim.new(0, 6)
-addButton(shopCard, "🔫 Purchase Weapon", function()
-    for _, d in ipairs(ReplicatedStorage:GetDescendants()) do
-        if d:IsA("RemoteEvent") and (d.Name:lower():find("shop") or d.Name:lower():find("buy") or d.Name:lower():find("gun")) then pcall(function() d:FireServer(wepBox.Text) end) end
-    end
-    ActiveBadge.Text = "Shop req: " .. wepBox.Text
-end)
+local jobCard = addCard(mainL, "Jobs & Far-Reach Loot", "Uses the active mode profile across Box Job, Sour Patch, Clean, and Loot.")
+addToggle(jobCard, "Far Reach Loot", "FarReachLoot", function(on) if on then applyFarReachPrompts() else restorePromptRanges() end end)
+addSlider(jobCard, "Loot Reach (Studs)", 15, 250, "LootReach", function() if Flags.FarReachLoot then applyFarReachPrompts() end end)
+addToggle(jobCard, "Auto Pick Drops", "AutoPickDrops")
+addToggle(jobCard, "Auto Box Job", "AutoBoxJob")
+addToggle(jobCard, "Auto Sour Patch", "AutoSourPatch")
+addToggle(jobCard, "Auto Clean", "AutoClean")
 
 local tpCard = addCard(mainR, "Teleports", "Dealership resolves strictly (no Sour Patch fallback).")
 for _, tp in ipairs({
-    { label = "Dealership (Auto-Find)", dynamic = "Dealership" }, { label = "Sour Patch Dealer", path = { "Sour Patch Dealer" } },
-    { label = "Cooking Pot", path = { "Pot" } }, { label = "Pawn Shop", path = { "Pawn shop" } },
-    { label = "Bank Teller", path = { "Teller" } }, { label = "Hospital Spawn", path = { "Hospital Spawn" } },
+    { label = "Dealership (Auto-Find)", dynamic = "Dealership" },
+    { label = "Sour Patch Dealer", path = { "Sour Patch Dealer" } },
+    { label = "Cooking Pot", path = { "Pot" } },
+    { label = "Pawn Shop", path = { "Pawn shop" } },
+    { label = "Bank Teller", path = { "Teller" } },
+    { label = "Hospital Spawn", path = { "Hospital Spawn" } },
 }) do
     addButton(tpCard, tp.label, function()
         local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart"); if not hrp then return end
@@ -456,50 +678,37 @@ for _, tp in ipairs({
     end)
 end
 
-local farmCard = addCard(mainR, "Far-Reach Loot & Autofarm", "Boost ProximityPrompt reach for farther ground loot.")
-addToggle(farmCard, "Far Reach Loot", "FarReachLoot", function(on) if on then applyFarReachPrompts() else restorePromptRanges() end end)
-addSlider(farmCard, "Loot Reach (Studs)", 15, 250, "LootReach", function() if Flags.FarReachLoot then applyFarReachPrompts() end end)
-addToggle(farmCard, "Auto Pick Drops", "AutoPickDrops"); addToggle(farmCard, "Auto Box Job", "AutoBoxJob")
-addToggle(farmCard, "Auto Sour Patch", "AutoSourPatch"); addToggle(farmCard, "Auto Clean", "AutoClean")
-
--- COMBAT
-local tgtCard = addCard(combatL, "Targeting Options", "Snaplines, target highlight, and checks.")
-addToggle(tgtCard, "Aimbot", "Aimbot"); addToggle(tgtCard, "Aim Assist", "AimAssist"); addToggle(tgtCard, "Silent Aim", "SilentAim")
-addToggle(tgtCard, "Show FOV Circle", "ShowFOV"); addSlider(tgtCard, "Aim FOV", 30, 600, "AimFOV")
-addToggle(tgtCard, "Highlight Target", "HighlightTarget"); addToggle(tgtCard, "Draw Snapline", "DrawSnapline")
-addToggle(tgtCard, "Health Check", "HealthCheck"); addToggle(tgtCard, "Friend Check", "FriendCheck")
-addToggle(tgtCard, "Visible Check", "VisibleCheck"); addToggle(tgtCard, "Distance Check", "DistanceCheck")
-addSlider(tgtCard, "Max Target Distance", 50, 1000, "MaxTargetDist")
-
-local hbCard = addCard(combatR, "Hitbox Expander (1-25)", "Resizes enemy HumanoidRootPart; restored on OFF/unload.")
-addToggle(hbCard, "Enable Hitbox Expander", "HitboxEnabled", function(on)
-    if not on then for part, orig in pairs(originalHitboxes) do if part and part.Parent then part.Size = orig.Size; part.Transparency = orig.Transparency; part.CanCollide = orig.CanCollide end end; table.clear(originalHitboxes) end
+local srvCard = addCard(mainR, "Servers & Manual JobId", "Paginated hop, rejoin, or join a JobId.")
+local jobBox = Instance.new("TextBox"); jobBox.Size = UDim2.new(1, 0, 0, 32); jobBox.BackgroundColor3 = Color3.fromRGB(16, 15, 22); jobBox.PlaceholderText = "Paste JobId..."; jobBox.Text = ""; jobBox.TextColor3 = Color3.fromRGB(240, 238, 255); jobBox.Font = Enum.Font.Code; jobBox.TextSize = 11; jobBox.Parent = srvCard; Instance.new("UICorner", jobBox).CornerRadius = UDim.new(0, 6)
+addButton(srvCard, "⚡ Join Manual JobId", function()
+    local id = jobBox.Text:gsub("%s+", ""); if id == "" then return end
+    VisitedServers[id] = true; pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, id, LocalPlayer) end)
 end)
-addSlider(hbCard, "Hitbox Size", 1, 25, "HitboxScale"); addToggle(hbCard, "Show Hitbox Outline", "HitboxVisual")
-addToggle(hbCard, "Combat Log Banner", "CombatBanner", function(on) CombatBanner.Visible = on end)
+addButton(srvCard, "🌐 Hop to New Server", hopPublicServer)
+addButton(srvCard, "↻ Rejoin Current Server", function() pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer) end) end)
+local srvScroll = Instance.new("ScrollingFrame"); srvScroll.Size = UDim2.new(1, 0, 0, 110); srvScroll.BackgroundTransparency = 1; srvScroll.ScrollBarThickness = 3; srvScroll.CanvasSize = UDim2.new(0, 0, 0, 0); srvScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y; srvScroll.Parent = srvCard; Instance.new("UIListLayout", srvScroll).Padding = UDim.new(0, 4)
+addButton(srvCard, "🔄 Refresh Server List", function()
+    for _, ch in ipairs(srvScroll:GetChildren()) do if ch:IsA("TextButton") then ch:Destroy() end end
+    local list = fetchPublicServers(2)
+    for i = 1, math.min(#list, 20) do
+        local s = list[i]
+        local b = addButton(srvScroll, string.format("[%d/%d] %s (%dms)", s.playing, s.maxPlayers, s.id:sub(1, 10), s.ping), function()
+            VisitedServers[s.id] = true; pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, s.id, LocalPlayer) end)
+        end)
+        b.TextXAlignment = Enum.TextXAlignment.Left
+    end
+end)
 
--- VISUALS
-local espCard = addCard(visL, "ESP & Staff Badges", "Shows 👑 OWNER, 🛡️ ADMIN, 🔨 MOD, ⭐ STAFF.")
-addToggle(espCard, "Master ESP", "ESPEnabled"); addToggle(espCard, "Staff ESP Tags", "ESPStaffTags")
-addToggle(espCard, "2D Boxes", "ESPBoxes"); addToggle(espCard, "Name Tags", "ESPNames")
-addToggle(espCard, "Health Tags", "ESPHealth"); addToggle(espCard, "Distance Tags", "ESPDistance")
-addToggle(espCard, "Tracers", "ESPTracers"); addToggle(espCard, "Highlight", "ESPHighlight")
-
-local watchCard = addCard(visR, "Staff / Admin Watcher", "Alerts on staff join, invisibility, or proximity (camera is server-hidden).")
-addToggle(watchCard, "Enable Staff Watcher", "StaffWatcher")
-addToggle(watchCard, "Auto-Hop on Staff Detected", "AutoHopOnStaff")
-addSlider(watchCard, "Alert Distance (Studs)", 20, 400, "StaffAlertDist")
-local watchLbl = Instance.new("TextLabel"); watchLbl.Size = UDim2.new(1, 0, 0, 44); watchLbl.BackgroundColor3 = Color3.fromRGB(16, 15, 22); watchLbl.Text = "Staff Watcher: OFF"; watchLbl.TextColor3 = Color3.fromRGB(154, 150, 178); watchLbl.Font = Enum.Font.Code; watchLbl.TextSize = 10.5; watchLbl.TextWrapped = true; watchLbl.TextYAlignment = Enum.TextYAlignment.Top; watchLbl.Parent = watchCard; Instance.new("UICorner", watchLbl).CornerRadius = UDim.new(0, 6)
-
-local specCard = addCard(visR, "Spectator + Avatar", "Pick a player to spectate.")
-local avatarImg = Instance.new("ImageLabel"); avatarImg.Size = UDim2.new(0, 56, 0, 56); avatarImg.BackgroundColor3 = Color3.fromRGB(32, 30, 46); avatarImg.Parent = specCard; Instance.new("UICorner", avatarImg).CornerRadius = UDim.new(0, 8)
-local specTxt = Instance.new("TextLabel"); specTxt.Size = UDim2.new(1, 0, 0, 26); specTxt.BackgroundTransparency = 1; specTxt.Text = "Spectating: None"; specTxt.TextColor3 = Color3.fromRGB(228, 226, 245); specTxt.Font = Enum.Font.GothamBold; specTxt.TextSize = 11; specTxt.TextXAlignment = Enum.TextXAlignment.Left; specTxt.Parent = specCard
-local specScroll = Instance.new("ScrollingFrame"); specScroll.Size = UDim2.new(1, 0, 0, 110); specScroll.BackgroundTransparency = 1; specScroll.ScrollBarThickness = 3; specScroll.CanvasSize = UDim2.new(0, 0, 0, 0); specScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y; specScroll.Parent = specCard; Instance.new("UIListLayout", specScroll).Padding = UDim.new(0, 4)
+-- PLAYERS: Spectator + Avatar
+local specCard = addCard(playersL, "Spectator + Avatar", "Select a player to inspect their avatar and camera.")
+local avatarImg = Instance.new("ImageLabel"); avatarImg.Size = UDim2.new(0, 64, 0, 64); avatarImg.BackgroundColor3 = Color3.fromRGB(32, 30, 46); avatarImg.Parent = specCard; Instance.new("UICorner", avatarImg).CornerRadius = UDim.new(0, 8)
+local specTxt = Instance.new("TextLabel"); specTxt.Size = UDim2.new(1, 0, 0, 30); specTxt.BackgroundTransparency = 1; specTxt.Text = "Spectating: None"; specTxt.TextColor3 = Color3.fromRGB(232, 230, 248); specTxt.Font = Enum.Font.GothamBold; specTxt.TextSize = 11.5; specTxt.TextXAlignment = Enum.TextXAlignment.Left; specTxt.Parent = specCard
+local specScroll = Instance.new("ScrollingFrame"); specScroll.Size = UDim2.new(1, 0, 0, 160); specScroll.BackgroundTransparency = 1; specScroll.ScrollBarThickness = 3; specScroll.CanvasSize = UDim2.new(0, 0, 0, 0); specScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y; specScroll.Parent = specCard; Instance.new("UIListLayout", specScroll).Padding = UDim.new(0, 4)
 
 local function setSpectate(plr)
     if not plr then local h = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid"); if h then Camera.CameraSubject = h end; specTxt.Text = "Spectating: None"; avatarImg.Image = ""; return end
     local h = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid"); if h then Camera.CameraSubject = h end
-    specTxt.Text = string.format("%s (@%s)", plr.DisplayName, plr.Name)
+    specTxt.Text = string.format("%s (@%s) | %d", plr.DisplayName, plr.Name, plr.UserId)
     task.spawn(function() local ok, img = pcall(function() return Players:GetUserThumbnailAsync(plr.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150) end); if ok and img then avatarImg.Image = img end end)
 end
 local function rebuildSpec()
@@ -511,13 +720,29 @@ local function rebuildSpec()
         end
     end
 end
-addButton(specCard, "Stop Spectating", function() setSpectate(nil) end)
+addButton(playersR, "Stop Spectating", function() setSpectate(nil) end)
 rebuildSpec()
 table.insert(activeConnections, Players.PlayerAdded:Connect(rebuildSpec))
 table.insert(activeConnections, Players.PlayerRemoving:Connect(rebuildSpec))
 
--- VEHICLE & SETTINGS
-local vehCard = addCard(vehL, "Vehicles", "Unlock seats and prompts.")
+-- COMBAT: Targeting + Hitbox (1-25)
+local tgtCard = addCard(combatL, "Targeting & Snaplines", "FOV clamped 30-600.")
+addToggle(tgtCard, "Aimbot", "Aimbot"); addToggle(tgtCard, "Aim Assist", "AimAssist"); addToggle(tgtCard, "Silent Aim", "SilentAim")
+addToggle(tgtCard, "Show FOV Circle", "ShowFOV"); addSlider(tgtCard, "Aim FOV", 30, 600, "AimFOV")
+addToggle(tgtCard, "Highlight Target", "HighlightTarget"); addToggle(tgtCard, "Draw Snapline", "DrawSnapline")
+addToggle(tgtCard, "Health Check", "HealthCheck"); addToggle(tgtCard, "Friend Check", "FriendCheck")
+addToggle(tgtCard, "Visible Check", "VisibleCheck"); addToggle(tgtCard, "Distance Check", "DistanceCheck")
+addSlider(tgtCard, "Max Target Distance", 50, 1000, "MaxTargetDist")
+
+local hbCard = addCard(combatR, "Hitbox Expander (1-25)", "Restores original size/transparency on OFF or unload.")
+addToggle(hbCard, "Enable Hitbox Expander", "HitboxEnabled", function(on)
+    if not on then for part, orig in pairs(originalHitboxes) do if part and part.Parent then part.Size = orig.Size; part.Transparency = orig.Transparency; part.CanCollide = orig.CanCollide end end; table.clear(originalHitboxes) end
+end)
+addSlider(hbCard, "Hitbox Size", 1, 25, "HitboxScale"); addToggle(hbCard, "Show Hitbox Outline", "HitboxVisual")
+addToggle(hbCard, "Combat Log Banner", "CombatBanner", function(on) CombatBanner.Visible = on end)
+
+-- MISC: Vehicles & Movement
+local vehCard = addCard(miscL, "Vehicles", "Unlock seats and prompts.")
 addButton(vehCard, "🚗 Sync All Vehicle Seats", function()
     local n = 0
     for _, name in ipairs({ "Cars", "Bikes", "Vehicles", "DealerCars", "SpawnedCars" }) do
@@ -528,10 +753,58 @@ addButton(vehCard, "🚗 Sync All Vehicle Seats", function()
 end)
 addToggle(vehCard, "Unlock All Cars", "UnlockCars")
 
-local setCard = addCard(setL, "Local Player & Hub", "Movement mods, pause bypass, and reset.")
-addToggle(setCard, "Infinite Stamina", "InfStamina"); addToggle(setCard, "Infinite Jump", "InfJump")
-addToggle(setCard, "Noclip", "Noclip"); addToggle(setCard, "WalkSpeed [G]", "WalkSpeedMod")
-addToggle(setCard, "Bypass Pause", "BypassPause", function(on) pcall(function() game:GetService("GuiService"):SetGameplayPausedNotificationEnabled(not on) end) end)
+local movCard = addCard(miscR, "Movement", "Client-side mobility toggles.")
+addToggle(movCard, "Infinite Stamina", "InfStamina"); addToggle(movCard, "Infinite Jump", "InfJump")
+addToggle(movCard, "Noclip", "Noclip"); addToggle(movCard, "WalkSpeed [G]", "WalkSpeedMod")
+addSlider(movCard, "WalkSpeed", 16, 120, "WalkSpeed")
+
+-- STORE: Loot GUI + GUI Selector + Weapon Shop
+local storeCard = addCard(storeL, "Loot & GUI Tools", "Scan prompts or toggle existing GUIs.")
+local LootGui = Instance.new("Frame"); LootGui.Size = UDim2.new(0, 400, 0, 360); LootGui.Position = UDim2.new(0.5, 0, 0.5, 0); LootGui.AnchorPoint = Vector2.new(0.5, 0.5); LootGui.BackgroundColor3 = Color3.fromRGB(18, 17, 25); LootGui.Visible = false; LootGui.Active = true; LootGui.Parent = ScreenGui; Instance.new("UICorner", LootGui).CornerRadius = UDim.new(0, 9)
+local lHdr = Instance.new("Frame"); lHdr.Size = UDim2.new(1, 0, 0, 36); lHdr.BackgroundColor3 = Color3.fromRGB(26, 24, 36); lHdr.Parent = LootGui; makeDraggable(LootGui, lHdr)
+local lTitle = Instance.new("TextLabel"); lTitle.Size = UDim2.new(1, -96, 1, 0); lTitle.Position = UDim2.new(0, 10, 0, 0); lTitle.BackgroundTransparency = 1; lTitle.Text = "🧲 Far-Reach Loot"; lTitle.TextColor3 = Color3.fromRGB(240, 238, 252); lTitle.Font = Enum.Font.GothamBold; lTitle.TextSize = 12; lTitle.TextXAlignment = Enum.TextXAlignment.Left; lTitle.Parent = lHdr
+local lClose = Instance.new("TextButton"); lClose.Size = UDim2.new(0, 30, 0, 26); lClose.Position = UDim2.new(1, -36, 0.5, -13); lClose.BackgroundColor3 = Color3.fromRGB(92, 28, 34); lClose.Text = "✕"; lClose.TextColor3 = Color3.fromRGB(255, 160, 165); lClose.Font = Enum.Font.GothamBold; lClose.TextSize = 12; lClose.Parent = lHdr; Instance.new("UICorner", lClose).CornerRadius = UDim.new(0, 6); lClose.MouseButton1Click:Connect(function() LootGui.Visible = false end)
+local lScroll = Instance.new("ScrollingFrame"); lScroll.Size = UDim2.new(1, -12, 1, -46); lScroll.Position = UDim2.new(0, 6, 0, 42); lScroll.BackgroundTransparency = 1; lScroll.ScrollBarThickness = 4; lScroll.CanvasSize = UDim2.new(0, 0, 0, 0); lScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y; lScroll.Parent = LootGui; Instance.new("UIListLayout", lScroll).Padding = UDim.new(0, 5)
+addButton(storeCard, "🧲 Scan & Open Loot GUI", function()
+    for _, ch in ipairs(lScroll:GetChildren()) do if ch:IsA("TextButton") then ch:Destroy() end end
+    if Flags.FarReachLoot then applyFarReachPrompts() end
+    local items = collectLootables()
+    lTitle.Text = string.format("🧲 Far-Reach Loot (%d)", #items)
+    for i = 1, math.min(#items, 40) do
+        local e = items[i]
+        local b = addButton(lScroll, string.format("[%s] %s (%.0fm)", e.kind, e.name, e.dist), function() claimLootItem(e) end); b.TextXAlignment = Enum.TextXAlignment.Left
+    end
+    LootGui.Visible = true
+end)
+addButton(storeCard, "Store All Items in Safe", function()
+    if InvRemotes and InvRemotes:FindFirstChild("Act") then pcall(function() InvRemotes.Act:FireServer("open") end); pcall(function() InvRemotes.Act:FireServer("all") end) end
+end)
+
+local shopCard = addCard(storeR, "Weapon Purchasing", "Fires shop remotes if exposed.")
+local wepBox = Instance.new("TextBox"); wepBox.Size = UDim2.new(1, 0, 0, 32); wepBox.BackgroundColor3 = Color3.fromRGB(16, 15, 22); wepBox.Text = "TP9 Elite"; wepBox.TextColor3 = Color3.fromRGB(240, 238, 255); wepBox.Font = Enum.Font.GothamMedium; wepBox.TextSize = 11.5; wepBox.Parent = shopCard; Instance.new("UICorner", wepBox).CornerRadius = UDim.new(0, 6)
+addButton(shopCard, "🔫 Purchase Weapon", function()
+    for _, d in ipairs(ReplicatedStorage:GetDescendants()) do
+        if d:IsA("RemoteEvent") and (d.Name:lower():find("shop") or d.Name:lower():find("buy") or d.Name:lower():find("gun")) then pcall(function() d:FireServer(wepBox.Text) end) end
+    end
+end)
+
+-- OTHER: ESP + Staff Watcher
+local espCard = addCard(otherL, "ESP & Staff Tags", "Shows 👑 OWNER, 🛡️ ADMIN, 🔨 MOD, ⭐ STAFF.")
+addToggle(espCard, "Master ESP", "ESPEnabled"); addToggle(espCard, "Staff ESP Tags", "ESPStaffTags")
+addToggle(espCard, "2D Boxes", "ESPBoxes"); addToggle(espCard, "Name Tags", "ESPNames")
+addToggle(espCard, "Health Tags", "ESPHealth"); addToggle(espCard, "Distance Tags", "ESPDistance")
+addToggle(espCard, "Tracers", "ESPTracers"); addToggle(espCard, "Highlight", "ESPHighlight")
+addToggle(espCard, "Drops ESP", "ESPDrops"); addToggle(espCard, "Cars ESP", "ESPCars"); addToggle(espCard, "Box Spots ESP", "ESPBoxSpots")
+
+local watchCard = addCard(otherR, "Staff / Admin Watcher", "Alerts on staff join, invisibility, or proximity (camera is server-hidden).")
+addToggle(watchCard, "Enable Staff Watcher", "StaffWatcher")
+addToggle(watchCard, "Auto-Hop on Staff Detected", "AutoHopOnStaff")
+addSlider(watchCard, "Alert Distance (Studs)", 20, 400, "StaffAlertDist")
+local watchLbl = Instance.new("TextLabel"); watchLbl.Size = UDim2.new(1, 0, 0, 48); watchLbl.BackgroundColor3 = Color3.fromRGB(16, 15, 22); watchLbl.Text = "Staff Watcher: OFF"; watchLbl.TextColor3 = Color3.fromRGB(154, 150, 178); watchLbl.Font = Enum.Font.Code; watchLbl.TextSize = 11; watchLbl.TextWrapped = true; watchLbl.TextYAlignment = Enum.TextYAlignment.Top; watchLbl.Parent = watchCard; Instance.new("UICorner", watchLbl).CornerRadius = UDim.new(0, 6)
+
+-- SETTINGS: Controls + Active List
+local setCard = addCard(setL, "Hub Controls", "Pause bypass, reset, or unload.")
+addToggle(setCard, "Bypass Gameplay Pause", "BypassPause", function(on) pcall(function() game:GetService("GuiService"):SetGameplayPausedNotificationEnabled(not on) end) end)
 addButton(setCard, "Turn ALL Features OFF", function()
     for k, v in pairs(Flags) do if type(v) == "boolean" then Flags[k] = false end end
     CombatBanner.Visible = false; restorePromptRanges()
@@ -539,24 +812,24 @@ addButton(setCard, "Turn ALL Features OFF", function()
 end)
 addButton(setCard, "Destroy / Unload Hub", function() if _G.SouthMemphisHubCleanup then _G.SouthMemphisHubCleanup() end end)
 
-local actCard = addCard(setR, "Active Flags", "Updates live.")
-local actBox = Instance.new("TextLabel"); actBox.Size = UDim2.new(1, 0, 0, 96); actBox.BackgroundColor3 = Color3.fromRGB(16, 15, 22); actBox.Text = "Nothing is ON yet."; actBox.TextColor3 = Color3.fromRGB(206, 166, 255); actBox.Font = Enum.Font.Code; actBox.TextSize = 10.5; actBox.TextWrapped = true; actBox.TextYAlignment = Enum.TextYAlignment.Top; actBox.Parent = actCard; Instance.new("UICorner", actBox).CornerRadius = UDim.new(0, 6)
+local actCard = addCard(setR, "Live Active (ON)", "Single live summary of enabled features.")
+local actBox = Instance.new("TextLabel"); actBox.Size = UDim2.new(1, 0, 0, 120); actBox.BackgroundColor3 = Color3.fromRGB(16, 15, 22); actBox.Text = "Nothing is ON yet."; actBox.TextColor3 = Color3.fromRGB(206, 166, 255); actBox.Font = Enum.Font.Code; actBox.TextSize = 11; actBox.TextWrapped = true; actBox.TextYAlignment = Enum.TextYAlignment.Top; actBox.Parent = actCard; Instance.new("UICorner", actBox).CornerRadius = UDim.new(0, 6)
 
 table.insert(activeStateListeners, function(list)
-    if #list == 0 then ActiveBadge.Text = "ON: None"; ReopenBtn.Text = "🦊 Sable UI (0 ON)"; actBox.Text = "Nothing is ON yet."
-    else ActiveBadge.Text = string.format("ON (%d)", #list); ReopenBtn.Text = string.format("🦊 Sable UI (%d ON)", #list); actBox.Text = "• " .. table.concat(list, "\n• ") end
+    if #list == 0 then ActiveBadge.Text = "ON: None"; ReopenBtn.Text = "⚡ Express Hub (0 ON)"; actBox.Text = "Nothing is ON yet."
+    else ActiveBadge.Text = string.format("ON (%d)", #list); ReopenBtn.Text = string.format("⚡ Express Hub (%d ON)", #list); actBox.Text = "• " .. table.concat(list, "\n• ") end
 end)
 
 table.insert(activeConnections, UserInputService.InputBegan:Connect(function(inp, gpe)
     if gpe then return end
     if inp.KeyCode == Enum.KeyCode.Z then Root.Visible = not Root.Visible; ReopenBtn.Visible = not Root.Visible
-    elseif inp.KeyCode == Enum.KeyCode.RightAlt then Flags.ShowExtraMenus = not Flags.ShowExtraMenus; KeybindDock.Visible = Flags.ShowExtraMenus
     elseif inp.KeyCode == Enum.KeyCode.G then Flags.WalkSpeedMod = not Flags.WalkSpeedMod; for _, fn in ipairs(toggleRefreshers) do pcall(fn) end; notifyActiveStateChanged() end
 end))
 MinBtn.MouseButton1Click:Connect(function() Root.Visible = false; ReopenBtn.Visible = true end)
 CloseBtn.MouseButton1Click:Connect(function() Root.Visible = false; ReopenBtn.Visible = true end)
 ReopenBtn.MouseButton1Click:Connect(function() Root.Visible = true; ReopenBtn.Visible = false end)
 
+-- Runtime Loops
 local FOVCircle, SnapLine = nil, nil
 pcall(function()
     if Drawing then
@@ -616,8 +889,12 @@ end
 task.spawn(function()
     local lastAlert = ""
     while ScreenGui.Parent do
+        local prof = ModeProfiles[Flags.JobMode] or ModeProfiles.Legit
         if Flags.FarReachLoot then applyFarReachPrompts() end
-        if Flags.AutoPickDrops then local items = collectLootables(); for i = 1, math.min(#items, 14) do claimLootItem(items[i]) end end
+        if Flags.AutoPickDrops then
+            local items = collectLootables()
+            for i = 1, math.min(#items, prof.lootBatch) do claimLootItem(items[i]) end
+        end
         if Flags.AutoSourPatch and SourPatchRemote then pcall(function() SourPatchRemote:FireServer(LocalPlayer:GetAttribute("OrderStage") == "open" and "give" or "knock") end) end
         if Flags.AutoClean and CleaningRemote then pcall(function() CleaningRemote:FireServer() end) end
         if Flags.StaffWatcher then
@@ -641,7 +918,7 @@ task.spawn(function()
                 if Flags.AutoHopOnStaff then hopPublicServer() end
             else watchLbl.Text = "Staff Watcher: Clear"; watchLbl.TextColor3 = Color3.fromRGB(145, 235, 175); lastAlert = "" end
         else watchLbl.Text = "Staff Watcher: OFF"; watchLbl.TextColor3 = Color3.fromRGB(154, 150, 178) end
-        task.wait(0.6)
+        task.wait(prof.jobDelay)
     end
 end)
 
